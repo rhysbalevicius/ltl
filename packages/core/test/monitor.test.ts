@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { createMonitor, LTL, P } from '../src/index'
+import { Checks, createMonitor, LTL, P } from '../src/index'
 import type { MonitorSpec, Rule, TraceEvent, TraceEventKind } from '../src/index'
 
 const KINDS: readonly TraceEventKind[] = ['tool.call', 'tool.result', 'step.start', 'run.suspend']
@@ -34,7 +34,11 @@ const RULES: readonly Rule[] = [
   },
 ]
 
-const SPEC: MonitorSpec = { rules: RULES }
+/** Checks join the property array, so the purity invariant has to hold across their counters too. */
+const SPEC: MonitorSpec = {
+  rules: RULES,
+  checks: [Checks.loop({ n: 2 }), Checks.duplicateCall({ window: 4 }), Checks.callBudget({ max: 5 })],
+}
 
 const arbEvent = (seq: number): fc.Arbitrary<TraceEvent> =>
   fc.record({
@@ -155,8 +159,13 @@ describe('monitor construction', () => {
   it('starts every property satisfied and exposes the initial state separately', () => {
     const monitor = createMonitor(SPEC)
     expect(monitor.state).toStrictEqual(monitor.initialState)
-    expect(monitor.state.map((property) => property.status)).toEqual(RULES.map(() => 'satisfied'))
-    expect(monitor.state.map((property) => property.ruleId)).toEqual(RULES.map((rule) => rule.id))
+    expect(monitor.state.map((property) => property.status)).toEqual(
+      [...RULES, ...(SPEC.checks ?? [])].map(() => 'satisfied'),
+    )
+    expect(monitor.state.map((property) => property.ruleId)).toEqual([
+      ...RULES.map((rule) => rule.id),
+      ...(SPEC.checks ?? []).map((check) => check.id),
+    ])
   })
 
   it('resolves each rule mode against the global default and the enforce shorthand', () => {
@@ -203,7 +212,7 @@ describe('monitor construction', () => {
 
     const stepped = createMonitor(SPEC)
     stepped.step({ runId: 'run-1', seq: 0, ts: 0, kind: 'tool.call', name: 'b' })
-    expect(stepped.finish()).toHaveLength(RULES.length)
+    expect(stepped.finish()).toHaveLength(RULES.length + (SPEC.checks?.length ?? 0))
     expect(stepped.finish()).toEqual([])
   })
 })

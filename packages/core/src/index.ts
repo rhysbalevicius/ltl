@@ -45,6 +45,14 @@ export {
   stepAutomaton,
 } from './automaton'
 export type { FormulaSpan, RenderedFormula } from './describe'
+export type {
+  CallBudgetOptions,
+  Check,
+  CheckOptions,
+  DuplicateCallOptions,
+  LoopOptions,
+} from './check'
+export { callSignature, Checks } from './check'
 export { describeFormula, renderFormula } from './describe'
 export type { Monitor, MonitorSpec, MonitorState, PropertyState, Transition } from './monitor'
 export { checkTrace, createMonitor } from './monitor'

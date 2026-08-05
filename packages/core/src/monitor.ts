@@ -1,6 +1,7 @@
-import type { AutomatonState, Program, RunOutcome } from './automaton'
+import type { AutomatonVerdict, RunOutcome } from './automaton'
 import { compileFormula, initialState, resolveAutomaton, stepAutomaton } from './automaton'
-import type { ValidationWarning } from './errors'
+import type { Check } from './check'
+import type { ValidationIssue, ValidationWarning } from './errors'
 import { ValidationError } from './errors'
 import type { TraceEvent } from './event'
 import type { Rule } from './rule'
@@ -9,7 +10,9 @@ import { validateRules } from './wellformed'
 
 export type MonitorSpec = {
   rules: readonly Rule[]
-  /** Global default when a rule carries no `mode`. */
+  /** Built-in counting and repetition properties, evaluated alongside the rules and reported identically. */
+  checks?: readonly Check[]
+  /** Global default when a rule or check carries no `mode`. */
   onViolation?: Action
   /** Shorthand for a global `'abort'` policy — the demo flag. */
   enforce?: boolean
@@ -17,7 +20,8 @@ export type MonitorSpec = {
 
 export type PropertyState = Readonly<{
   ruleId: string
-  automaton: AutomatonState
+  /** Opaque per-property state: a formula's recurrence and obligations, or a check's counters. */
+  automaton: unknown
   status: VerdictStatus
   leaning?: Leaning
 }>
@@ -41,37 +45,85 @@ export interface Monitor {
   readonly state: MonitorState
   readonly initialState: MonitorState
   readonly rules: readonly Rule[]
+  readonly checks: readonly Check[]
   readonly modes: ReadonlyMap<string, Action>
   readonly warnings: readonly ValidationWarning[]
 }
 
-type CompiledRule = {
-  rule: Rule
-  program: Program
+/** What the monitor folds over: a compiled rule and a native check reduce to the same three operations. */
+type Property = {
+  id: string
+  description: string
   mode: Action
+  initial: unknown
+  step(state: unknown, event: TraceEvent): { state: unknown; verdict: AutomatonVerdict }
+  resolve(state: unknown, outcome: RunOutcome): AutomatonVerdict
 }
 
-function modeFor(rule: Rule, spec: MonitorSpec): Action {
-  if (rule.mode !== undefined) return rule.mode
+function modeFor(carrier: { mode?: Action }, spec: MonitorSpec): Action {
+  if (carrier.mode !== undefined) return carrier.mode
   if (spec.enforce === true) return 'abort'
   return spec.onViolation ?? 'observe'
 }
 
-function compileRules(spec: MonitorSpec): { compiled: CompiledRule[]; warnings: readonly ValidationWarning[] } {
-  const { issues, warnings } = validateRules(spec.rules)
-  if (issues.length > 0) throw new ValidationError('monitor spec', issues)
-
-  const compiled = spec.rules.map((rule) => ({
-    rule,
-    program: compileFormula(rule.formula),
+function fromRule(rule: Rule, spec: MonitorSpec): Property {
+  const program = compileFormula(rule.formula)
+  return {
+    id: rule.id,
+    description: rule.description,
     mode: modeFor(rule, spec),
-  }))
+    initial: initialState(program),
+    step: (state, event) => {
+      const outcome = stepAutomaton(program, state as ReturnType<typeof initialState>, event)
+      return { state: outcome.state, verdict: outcome.verdict }
+    },
+    resolve: (state, outcome) =>
+      resolveAutomaton(program, state as ReturnType<typeof initialState>, outcome),
+  }
+}
 
-  return { compiled, warnings }
+function fromCheck(check: Check, spec: MonitorSpec): Property {
+  return {
+    id: check.id,
+    description: check.description,
+    mode: modeFor(check, spec),
+    initial: check.initial,
+    step: (state, event) => check.step(state, event),
+    resolve: (state, outcome) => check.resolve(state, outcome),
+  }
+}
+
+function compileSpec(spec: MonitorSpec): { properties: Property[]; warnings: readonly ValidationWarning[] } {
+  const { issues, warnings } = validateRules(spec.rules)
+  const checks = spec.checks ?? []
+  const taken = new Set(spec.rules.map((rule) => rule.id))
+  const checkIssues: ValidationIssue[] = []
+
+  checks.forEach((check, index) => {
+    const path = `checks[${index}].id`
+    if (typeof check.id !== 'string' || check.id === '') {
+      checkIssues.push({ path, message: 'every check needs a stable, non-empty id' })
+    } else if (taken.has(check.id)) {
+      checkIssues.push({ path, message: `duplicate rule id '${check.id}'` })
+    } else {
+      taken.add(check.id)
+    }
+  })
+
+  const all = [...issues, ...checkIssues]
+  if (all.length > 0) throw new ValidationError('monitor spec', all)
+
+  return {
+    properties: [
+      ...spec.rules.map((rule) => fromRule(rule, spec)),
+      ...checks.map((check) => fromCheck(check, spec)),
+    ],
+    warnings,
+  }
 }
 
 function verdictOf(
-  compiled: CompiledRule,
+  property: Property,
   event: Pick<TraceEvent, 'runId' | 'seq'>,
   status: VerdictStatus,
   leaning: Leaning | undefined,
@@ -80,9 +132,9 @@ function verdictOf(
   const verdict: VerdictEvent = {
     runId: event.runId,
     seq: event.seq,
-    rule: { id: compiled.rule.id, description: compiled.rule.description },
+    rule: { id: property.id, description: property.description },
     status,
-    mode: compiled.mode,
+    mode: property.mode,
   }
   if (leaning !== undefined) verdict.leaning = leaning
   if (cause !== undefined) verdict.cause = cause
@@ -90,17 +142,17 @@ function verdictOf(
 }
 
 /**
- * Builds a monitor over a rule set.
+ * Builds a monitor over a rule set and its native checks.
  *
  * The transition is pure and the state immutable, which is what lets enforcement, replay, timeline scrubbing, and CI batch
  * checking be the same function called in different loops. `peek` is that function with the new state discarded.
  */
 export function createMonitor(spec: MonitorSpec): Monitor {
-  const { compiled, warnings } = compileRules(spec)
+  const { properties, warnings } = compileSpec(spec)
 
-  const initial: MonitorState = compiled.map((entry) => ({
-    ruleId: entry.rule.id,
-    automaton: initialState(entry.program),
+  const initial: MonitorState = properties.map((property) => ({
+    ruleId: property.id,
+    automaton: property.initial,
     status: 'satisfied' as VerdictStatus,
   }))
 
@@ -110,16 +162,16 @@ export function createMonitor(spec: MonitorSpec): Monitor {
 
   const next = (state: MonitorState, event: TraceEvent): Transition => {
     const verdicts: VerdictEvent[] = []
-    const nextState = state.map((property, index) => {
-      const entry = compiled[index] as CompiledRule
-      const outcome = stepAutomaton(entry.program, property.automaton, event)
+    const nextState = state.map((entry, index) => {
+      const property = properties[index] as Property
+      const outcome = property.step(entry.automaton, event)
       const { status, leaning, cause } = outcome.verdict
 
-      if (status !== property.status || leaning !== property.leaning) {
-        verdicts.push(verdictOf(entry, event, status, leaning, cause))
+      if (status !== entry.status || leaning !== entry.leaning) {
+        verdicts.push(verdictOf(property, event, status, leaning, cause))
       }
 
-      const updated: PropertyState = { ruleId: property.ruleId, automaton: outcome.state, status }
+      const updated: PropertyState = { ruleId: entry.ruleId, automaton: outcome.state, status }
       return leaning === undefined ? updated : { ...updated, leaning }
     })
 
@@ -143,13 +195,13 @@ export function createMonitor(spec: MonitorSpec): Monitor {
       finished = true
 
       const verdicts: VerdictEvent[] = []
-      committed = committed.map((property, index) => {
-        const entry = compiled[index] as CompiledRule
-        const resolved = resolveAutomaton(entry.program, property.automaton, outcome)
+      committed = committed.map((entry, index) => {
+        const property = properties[index] as Property
+        const resolved = property.resolve(entry.automaton, outcome)
         verdicts.push(
-          verdictOf(entry, lastEvent as TraceEvent, resolved.status, undefined, resolved.cause),
+          verdictOf(property, lastEvent as TraceEvent, resolved.status, undefined, resolved.cause),
         )
-        return { ruleId: property.ruleId, automaton: property.automaton, status: resolved.status }
+        return { ruleId: entry.ruleId, automaton: entry.automaton, status: resolved.status }
       })
 
       return verdicts
@@ -160,8 +212,9 @@ export function createMonitor(spec: MonitorSpec): Monitor {
     },
 
     initialState: initial,
-    rules: compiled.map((entry) => entry.rule),
-    modes: new Map(compiled.map((entry) => [entry.rule.id, entry.mode])),
+    rules: spec.rules,
+    checks: spec.checks ?? [],
+    modes: new Map(properties.map((property) => [property.id, property.mode])),
     warnings,
   }
 }
