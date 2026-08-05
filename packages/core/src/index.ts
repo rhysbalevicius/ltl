@@ -61,6 +61,8 @@ export {
   subformulas,
   validateFormula,
 } from './wellformed'
+export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns'
+export { DEFAULT_WITHIN, Patterns } from './patterns'
 export type { Rule } from './rule'
 export type {
   Action,
