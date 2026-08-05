@@ -1,0 +1,204 @@
+{
+  "formatVersion": 1,
+  "rules": [
+    {
+      "id": "SEC-01",
+      "description": "transferFunds requires a prior approval in this run",
+      "mode": "suspend",
+      "text": "G(toolCall(transferFunds) -> O toolResult(approve))",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call",
+              "name": "transferFunds"
+            }
+          },
+          "consequent": {
+            "kind": "once",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.result",
+                "name": "approve"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "OBS-01",
+      "description": "every tool call gets a result",
+      "mode": "observe",
+      "text": "G(toolCall -> F<=3 toolResult)",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call"
+            }
+          },
+          "consequent": {
+            "kind": "eventually",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.result"
+              }
+            },
+            "within": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "SAFE-01",
+      "description": "dropTable never runs",
+      "mode": "deny",
+      "text": "G(!toolCall(dropTable))",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "not",
+          "operand": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call",
+              "name": "dropTable"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "CODE-01",
+      "description": "no transfer above the desk limit",
+      "mode": "observe",
+      "text": "G(!overLimit)"
+    },
+    {
+      "id": "CHECK/loop/3",
+      "description": "no tool call repeats identically 3 times in a row",
+      "mode": "observe",
+      "text": "loop(n=3)"
+    },
+    {
+      "id": "CHECK/call-budget/6",
+      "description": "at most 6 tool calls in a run",
+      "mode": "observe",
+      "text": "callBudget(max=6)"
+    }
+  ],
+  "traces": [
+    {
+      "id": "clean",
+      "runId": "run-clean",
+      "events": 5,
+      "outcome": "completed",
+      "verdicts": "clean.verdicts.jsonl"
+    },
+    {
+      "id": "violating",
+      "runId": "run-violating",
+      "events": 5,
+      "outcome": "completed",
+      "verdicts": "violating.verdicts.jsonl"
+    },
+    {
+      "id": "canceled",
+      "runId": "run-canceled",
+      "events": 3,
+      "outcome": "canceled",
+      "verdicts": "canceled.verdicts.jsonl"
+    },
+    {
+      "id": "looping",
+      "runId": "run-looping",
+      "events": 7,
+      "outcome": "completed",
+      "verdicts": "looping.verdicts.jsonl"
+    },
+    {
+      "id": "over-limit",
+      "runId": "run-over-limit",
+      "events": 5,
+      "outcome": "completed",
+      "verdicts": "over-limit.verdicts.jsonl"
+    }
+  ],
+  "matrix": {
+    "rules": [
+      "SEC-01",
+      "OBS-01",
+      "SAFE-01",
+      "CODE-01",
+      "CHECK/loop/3",
+      "CHECK/call-budget/6"
+    ],
+    "traces": [
+      "clean",
+      "violating",
+      "canceled",
+      "looping",
+      "over-limit"
+    ],
+    "cells": [
+      [
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "unresolved",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ]
+    ]
+  },
+  "counts": {
+    "satisfied": 25,
+    "violated": 4,
+    "pending": 0,
+    "unresolved": 1
+  },
+  "contentHash": "sha256:240e5ebc8793fb6f6b5b4434f5e9bfa99fba2e29d7645f9b4f0e90ae23c421d4"
+}
