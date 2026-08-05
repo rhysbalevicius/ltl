@@ -1,0 +1,317 @@
+import { ValidationError } from './errors'
+import type { ValidationIssue } from './errors'
+import type { Formula } from './formula'
+import { LTL } from './ltl'
+import type { Matcher } from './matcher'
+import { parseMatcher, TRACE_EVENT_KINDS, validateMatcher } from './matcher'
+import { FORMULA_KINDS, UNBOUNDED_LIVENESS_MESSAGE } from './wellformed'
+
+export type AtomJson = { kind: 'atom'; matcher: Matcher }
+export type FormulaJson =
+  | AtomJson
+  | { kind: 'not' | 'always' | 'prev' | 'once' | 'historically' | 'next'; operand: FormulaJson }
+  | { kind: 'and' | 'or'; operands: readonly FormulaJson[] }
+  | { kind: 'implies'; antecedent: FormulaJson; consequent: FormulaJson }
+  | { kind: 'since'; left: FormulaJson; right: FormulaJson }
+  | { kind: 'eventually'; operand: FormulaJson; within: number }
+
+const UNARY_KINDS = ['not', 'always', 'prev', 'once', 'historically', 'next'] as const
+
+function unaryVariant(kind: string): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: { kind: { const: kind }, operand: { $ref: '#/$defs/formula' } },
+    required: ['kind', 'operand'],
+    additionalProperties: false,
+  }
+}
+
+function nAryVariant(kind: string): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: {
+      kind: { const: kind },
+      operands: { type: 'array', minItems: 1, items: { $ref: '#/$defs/formula' } },
+    },
+    required: ['kind', 'operands'],
+    additionalProperties: false,
+  }
+}
+
+function comparisonVariant(op: string): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: { op: { const: op }, value: { type: 'number' } },
+    required: ['op', 'value'],
+    additionalProperties: false,
+  }
+}
+
+/**
+ * JSON Schema for the serializable formula AST and its matcher vocabulary.
+ *
+ * Two deliberate gaps. Atoms serialize as matchers only: a rule written with the custom-predicate escape hatch is TypeScript,
+ * not data. And `kind` on a matcher is enumerated here even though the runtime parser accepts unrecognised kinds with a
+ * warning — the schema is the authoring contract, so a typo should fail it, while a rule set from a newer adapter should still
+ * load. Structural rules the library adds on top, such as `always` being root-only, are not expressible here and are checked at
+ * construction.
+ */
+export const formulaSchema = {
+  $schema: 'https://json-schema.org/draft/2020-12/schema',
+  $id: 'https://github.com/rhysbalevicius/ltl/schema/formula.json',
+  title: 'ltl formula',
+  description: 'A temporal property over agent and workflow trace events.',
+  $ref: '#/$defs/formula',
+  $defs: {
+    jsonValue: {
+      description: 'Any JSON value.',
+    },
+    fieldMatcher: {
+      description: 'A test applied to one payload field, addressed by a dot-separated path.',
+      oneOf: [
+        {
+          type: 'object',
+          properties: { op: { const: 'eq' }, value: { $ref: '#/$defs/jsonValue' } },
+          required: ['op', 'value'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: { op: { const: 'ne' }, value: { $ref: '#/$defs/jsonValue' } },
+          required: ['op', 'value'],
+          additionalProperties: false,
+        },
+        comparisonVariant('gt'),
+        comparisonVariant('gte'),
+        comparisonVariant('lt'),
+        comparisonVariant('lte'),
+        {
+          type: 'object',
+          properties: {
+            op: { const: 'oneOf' },
+            values: { type: 'array', minItems: 1, items: { $ref: '#/$defs/jsonValue' } },
+          },
+          required: ['op', 'values'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: {
+            op: { const: 'matches' },
+            pattern: {
+              type: 'string',
+              description: 'Regular-expression source. That it compiles is checked when the rule is parsed.',
+            },
+            flags: { type: 'string', pattern: '^[dgimsuvy]*$' },
+          },
+          required: ['op', 'pattern'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: { op: { const: 'exists' } },
+          required: ['op'],
+          additionalProperties: false,
+        },
+      ],
+    },
+    matcher: {
+      description: 'A proposition over a single trace event.',
+      type: 'object',
+      properties: {
+        kind: { enum: [...TRACE_EVENT_KINDS] },
+        name: { type: 'string', minLength: 1, description: 'Tool or step identifier.' },
+        payload: {
+          type: 'object',
+          additionalProperties: { $ref: '#/$defs/fieldMatcher' },
+          description: 'Field path to test, where a dotted path reaches into nested payloads.',
+        },
+      },
+      required: ['kind'],
+      additionalProperties: false,
+    },
+    formula: {
+      oneOf: [
+        {
+          type: 'object',
+          properties: { kind: { const: 'atom' }, matcher: { $ref: '#/$defs/matcher' } },
+          required: ['kind', 'matcher'],
+          additionalProperties: false,
+        },
+        ...UNARY_KINDS.map(unaryVariant),
+        nAryVariant('and'),
+        nAryVariant('or'),
+        {
+          type: 'object',
+          properties: {
+            kind: { const: 'implies' },
+            antecedent: { $ref: '#/$defs/formula' },
+            consequent: { $ref: '#/$defs/formula' },
+          },
+          required: ['kind', 'antecedent', 'consequent'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: {
+            kind: { const: 'since' },
+            left: { $ref: '#/$defs/formula' },
+            right: { $ref: '#/$defs/formula' },
+          },
+          required: ['kind', 'left', 'right'],
+          additionalProperties: false,
+        },
+        {
+          type: 'object',
+          properties: {
+            kind: { const: 'eventually' },
+            operand: { $ref: '#/$defs/formula' },
+            within: {
+              type: 'integer',
+              minimum: 1,
+              description: 'Bound in events. Required: unbounded liveness has no finite-prefix verdict.',
+            },
+          },
+          required: ['kind', 'operand', 'within'],
+          additionalProperties: false,
+        },
+      ],
+    },
+  },
+} as const
+
+/** Strips the compiled predicates, leaving the wire form. Throws when a rule was written with the custom-predicate escape hatch. */
+export function formulaToJSON(formula: Formula, path = 'formula'): FormulaJson {
+  switch (formula.kind) {
+    case 'atom':
+      if (formula.matcher === undefined) {
+        throw new ValidationError('formula', [
+          {
+            path,
+            message: `the proposition '${formula.prop.name}' is a custom predicate, which is TypeScript rather than data and cannot be serialized`,
+          },
+        ])
+      }
+      return { kind: 'atom', matcher: formula.matcher }
+    case 'not':
+    case 'always':
+    case 'prev':
+    case 'once':
+    case 'historically':
+    case 'next':
+      return { kind: formula.kind, operand: formulaToJSON(formula.operand, `${path}.operand`) }
+    case 'and':
+    case 'or':
+      return {
+        kind: formula.kind,
+        operands: formula.operands.map((operand, index) =>
+          formulaToJSON(operand, `${path}.operands[${index}]`),
+        ),
+      }
+    case 'implies':
+      return {
+        kind: 'implies',
+        antecedent: formulaToJSON(formula.antecedent, `${path}.antecedent`),
+        consequent: formulaToJSON(formula.consequent, `${path}.consequent`),
+      }
+    case 'since':
+      return {
+        kind: 'since',
+        left: formulaToJSON(formula.left, `${path}.left`),
+        right: formulaToJSON(formula.right, `${path}.right`),
+      }
+    case 'eventually':
+      return {
+        kind: 'eventually',
+        operand: formulaToJSON(formula.operand, `${path}.operand`),
+        within: formula.within,
+      }
+  }
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function reject(path: string, message: string): never {
+  throw new ValidationError('formula', [{ path, message }])
+}
+
+/** Re-roots the paths of a construction-time rejection so an error names its position in the document that was parsed. */
+function at<T>(path: string, run: () => T): T {
+  try {
+    return run()
+  } catch (error) {
+    if (!(error instanceof ValidationError)) throw error
+    const issues: ValidationIssue[] = error.issues.map((issue) => ({
+      path: issue.path === path ? path : `${path}.${issue.path}`,
+      message: issue.message,
+    }))
+    throw new ValidationError('formula', issues)
+  }
+}
+
+function child(value: Record<string, unknown>, key: string, path: string): Formula {
+  if (!Object.hasOwn(value, key)) reject(`${path}.${key}`, `\`${value['kind']}\` is missing its \`${key}\``)
+  return parseFormula(value[key], `${path}.${key}`)
+}
+
+/**
+ * Validates a formula that arrived as data and compiles its matchers back into predicates.
+ *
+ * Construction runs through the same combinators a TypeScript author uses, so a drafted rule meets the identical structural
+ * rules and reports the same errors, with paths rooted at the document it came from.
+ */
+export function parseFormula(value: unknown, path = 'formula'): Formula {
+  if (!isPlainObject(value)) reject(path, 'expected a formula node')
+
+  const kind = value['kind']
+  if (typeof kind !== 'string' || !(FORMULA_KINDS as readonly string[]).includes(kind)) {
+    reject(
+      `${path}.kind`,
+      `unknown operator ${JSON.stringify(kind)}; expected one of ${FORMULA_KINDS.join(', ')}`,
+    )
+  }
+
+  switch (kind) {
+    case 'atom': {
+      if (!Object.hasOwn(value, 'matcher')) {
+        reject(`${path}.matcher`, 'an atom serializes as a matcher; add one or author this rule in TypeScript')
+      }
+      const report = validateMatcher(value['matcher'], `${path}.matcher`)
+      if (report.issues.length > 0) throw new ValidationError('formula', report.issues)
+      return LTL.atom(parseMatcher(value['matcher']))
+    }
+    case 'not':
+    case 'always':
+    case 'prev':
+    case 'once':
+    case 'historically':
+    case 'next': {
+      const operand = child(value, 'operand', path)
+      return at(path, () => LTL[kind](operand))
+    }
+    case 'and':
+    case 'or': {
+      const operands = value['operands']
+      if (!Array.isArray(operands)) reject(`${path}.operands`, 'expected an array of formulas')
+      const parsed = operands.map((operand, index) => parseFormula(operand, `${path}.operands[${index}]`))
+      return at(path, () => LTL[kind](...parsed))
+    }
+    case 'implies': {
+      const antecedent = child(value, 'antecedent', path)
+      const consequent = child(value, 'consequent', path)
+      return at(path, () => LTL.implies(antecedent, consequent))
+    }
+    case 'since': {
+      const left = child(value, 'left', path)
+      const right = child(value, 'right', path)
+      return at(path, () => LTL.since(left, right))
+    }
+    default: {
+      const operand = child(value, 'operand', path)
+      if (!Object.hasOwn(value, 'within')) reject(`${path}.within`, UNBOUNDED_LIVENESS_MESSAGE)
+      return at(path, () => LTL.eventually(operand, { within: value['within'] as number }))
+    }
+  }
+}

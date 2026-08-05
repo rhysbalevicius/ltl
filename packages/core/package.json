@@ -14,9 +14,18 @@
   "bugs": {
     "url": "https://github.com/rhysbalevicius/ltl/issues"
   },
-  "keywords": ["ltl", "runtime-verification", "temporal-logic", "monitoring", "guardrails", "agents"],
+  "keywords": [
+    "ltl",
+    "runtime-verification",
+    "temporal-logic",
+    "monitoring",
+    "guardrails",
+    "agents"
+  ],
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
@@ -41,6 +50,7 @@
   },
   "devDependencies": {
     "@types/node": "catalog:",
+    "ajv": "catalog:",
     "fast-check": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",

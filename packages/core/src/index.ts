@@ -66,6 +66,8 @@ export {
 } from './wellformed'
 export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns'
 export { DEFAULT_WITHIN, Patterns } from './patterns'
+export type { AtomJson, FormulaJson } from './schema'
+export { formulaSchema, formulaToJSON, parseFormula } from './schema'
 export type { PresetOptions, RespondWithinOptions, ToolRef } from './presets'
 export { Presets } from './presets'
 export type { Rule } from './rule'
