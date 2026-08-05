@@ -1,7 +1,8 @@
-import type { Monitor, TraceEvent } from '@rhysbalevicius/ltl-core'
+import type { Action, Monitor, TraceEvent } from '@rhysbalevicius/ltl-core'
 import type { GuardDecision } from './guard-tools.js'
 import type { Policy, Violation, ViolationSummary } from './policy.js'
 import { decide, summarize, violationMessage, violationsOf, ViolationError } from './policy.js'
+import { gateFor } from './gate.js'
 import { widenSchema } from './schema.js'
 import type { TraceSource } from './trace.js'
 import { createTraceSource } from './trace.js'
@@ -69,7 +70,10 @@ const SUSPEND_VARIANT: Record<string, unknown> = {
 const RESUME_VARIANT: Record<string, unknown> = {
   type: 'object',
   properties: {
-    [VIOLATION_KEY]: SUSPEND_VARIANT['properties'] as Record<string, unknown>,
+    [VIOLATION_KEY]: (SUSPEND_VARIANT['properties'] as Record<string, unknown>)[VIOLATION_KEY] as Record<
+      string,
+      unknown
+    >,
     proceed: { type: 'boolean', description: 'Whether the step may run despite the violation.' },
   },
   required: [VIOLATION_KEY, 'proceed'],
@@ -83,13 +87,32 @@ function isViolationResume(value: unknown): value is ViolationResumePayload {
   return typeof value === 'object' && value !== null && VIOLATION_KEY in value
 }
 
+/** A detail that survived a round-trip through a form or a queue may have lost its shape; the decline path must still work. */
+function normalizeDetail(value: unknown): ViolationDetail {
+  if (typeof value !== 'object' || value === null) {
+    return { message: typeof value === 'string' ? value : 'blocked by a rule', violations: [] }
+  }
+  const record = value as { message?: unknown; violations?: unknown }
+  return {
+    message: typeof record.message === 'string' ? record.message : 'blocked by a rule',
+    violations: Array.isArray(record.violations) ? (record.violations as ViolationSummary[]) : [],
+  }
+}
+
 function blockedResult(detail: ViolationDetail): BlockedResult {
   return {
     blocked: true,
-    ruleIds: detail.violations.map((violation) => violation.ruleId),
+    ruleIds: detail.violations.map((violation) => violation?.ruleId).filter((id): id is string => typeof id === 'string'),
     message: detail.message,
     violations: detail.violations,
   }
+}
+
+/** Marks a wrapped step, so guarding the same workflow again is a no-op rather than a second layer of enforcement. */
+const GUARDED = Symbol.for('@rhysbalevicius/ltl.guarded')
+
+export function isGuardedStep(step: object): boolean {
+  return (step as Record<symbol, unknown>)[GUARDED] === true
 }
 
 function reclone<T extends object>(step: T, patch: Record<string, unknown>): T {
@@ -98,6 +121,7 @@ function reclone<T extends object>(step: T, patch: Record<string, unknown>): T {
   for (const [key, value] of Object.entries(patch)) {
     Object.defineProperty(clone, key, { value, enumerable: true, writable: true, configurable: true })
   }
+  Object.defineProperty(clone, GUARDED, { value: true, enumerable: false, configurable: true })
   return clone
 }
 
@@ -116,7 +140,10 @@ export function guardStep<T extends GuardableStep>(
   step: T,
   options: GuardWorkflowOptions = {},
 ): T {
+  if (isGuardedStep(step)) return step
+
   const source = options.source ?? createTraceSource()
+  const gate = gateFor(monitor)
   const inner = step.execute as unknown as AnyExecute
   const commit = (event: TraceEvent) => {
     source.commit(event)
@@ -124,43 +151,74 @@ export function guardStep<T extends GuardableStep>(
     options.onEvent?.(event)
   }
 
+  /**
+   * Runs the wrapped step, watching for a suspension of its own.
+   *
+   * A step that pauses mid-body has not finished, so it must not emit a finish event — and when it resumes it must not announce
+   * a second start. The only way to know which happened is to see whether the body reached for `suspend`.
+   */
   const runInner = async (params: StepExecuteParams): Promise<unknown> => {
-    const output = await inner(params)
-    commit(source.stepFinish(step.id, output))
+    let paused = false
+    const output = await inner({
+      ...params,
+      suspend: (payload: unknown) => {
+        paused = true
+        return params.suspend(payload)
+      },
+    })
+    if (paused) {
+      await gate(() => commit(source.lifecycle('run.suspend', { step: step.id })))
+      return output
+    }
+    await gate(() => commit(source.stepFinish(step.id, output)))
     return output
   }
 
   const execute = async (params: StepExecuteParams): Promise<unknown> => {
+    const resuming = params.resumeData !== undefined
+
     // A resume is a run-level fact no wrapper other than this one is positioned to see, and the human-approval preset reads it.
-    if (params.resumeData !== undefined) commit(source.lifecycle('run.resume', { step: step.id }))
+    if (resuming) await gate(() => commit(source.lifecycle('run.resume', { step: step.id })))
 
     if (isViolationResume(params.resumeData)) {
-      const detail = params.resumeData[VIOLATION_KEY]
+      const detail = normalizeDetail(params.resumeData[VIOLATION_KEY])
       if (params.resumeData.proceed !== true) return params.bail(blockedResult(detail))
-      commit(source.stepStart(step.id, params.inputData))
+      await gate(() => commit(source.stepStart(step.id, params.inputData)))
       return runInner(params)
     }
 
-    if (params.resumeData !== undefined) {
-      commit(source.stepStart(step.id, params.inputData))
-      return runInner(params)
-    }
+    // The step suspended for its own reasons, so it announced its start before it paused; it resumes mid-body.
+    if (resuming) return runInner(params)
 
-    const candidate = source.stepStart(step.id, params.inputData)
-    const verdicts = monitor.peek(candidate)
-    const violations = violationsOf(verdicts)
-    const action = await decide(options.policy, violations, {
-      event: candidate,
-      verdicts,
-      site: 'step',
-      ...(params.abortSignal === undefined ? {} : { abortSignal: params.abortSignal }),
+    const decision = await gate(async () => {
+      const candidate = source.stepStart(step.id, params.inputData)
+      const verdicts = monitor.peek(candidate)
+      const violations = violationsOf(verdicts)
+
+      let action: Action
+      try {
+        action = await decide(options.policy, violations, {
+          event: candidate,
+          verdicts,
+          site: 'step',
+          ...(params.abortSignal === undefined ? {} : { abortSignal: params.abortSignal }),
+        })
+      } catch (error) {
+        options.onDecision?.({ action: 'abort', event: candidate, violations, verdicts })
+        throw error
+      }
+
+      options.onDecision?.({ action, event: candidate, violations, verdicts })
+
+      // Emitted here rather than read off the run stream: the guard is the only thing that knows the pause is about to happen.
+      if (action === 'suspend') commit(source.lifecycle('run.suspend', { step: step.id }))
+      if (action === 'observe') commit(candidate)
+      return { action, candidate, violations }
     })
 
-    options.onDecision?.({ action, event: candidate, violations, verdicts })
+    const { action, candidate, violations } = decision
 
     if (action === 'suspend') {
-      // Emitted here rather than read off the run stream: the guard is the only thing that knows the pause is about to happen.
-      commit(source.lifecycle('run.suspend', { step: step.id }))
       const payload: ViolationSuspendPayload = { [VIOLATION_KEY]: violationDetail(violations) }
       return params.suspend(payload)
     }
@@ -172,14 +230,13 @@ export function guardStep<T extends GuardableStep>(
       throw new ViolationError(violations, candidate)
     }
 
-    commit(candidate)
     return runInner(params)
   }
 
   return reclone(step, {
     execute,
-    suspendSchema: widenSchema(step.suspendSchema, SUSPEND_VARIANT),
-    resumeSchema: widenSchema(step.resumeSchema, RESUME_VARIANT),
+    suspendSchema: widenSchema(step.suspendSchema, SUSPEND_VARIANT, isViolationResume),
+    resumeSchema: widenSchema(step.resumeSchema, RESUME_VARIANT, isViolationResume),
   })
 }
 
@@ -216,6 +273,9 @@ function rewriteGraph(entries: readonly unknown[], guard: (step: GuardableStep) 
   }
 }
 
+/** Where a guarded workflow records which of its step ids the guard actually stands in front of. */
+const COVERAGE = Symbol.for('@rhysbalevicius/ltl.guardedIds')
+
 /**
  * Guards every step a workflow declares, including the ones already composed into its execution graph.
  *
@@ -230,6 +290,7 @@ export function guardWorkflow<T extends GuardableWorkflow>(
 ): T {
   const source = options.source ?? createTraceSource()
   const guarded = new Map<GuardableStep, GuardableStep>()
+  const covered = new Set<string>()
 
   const guard = (step: GuardableStep): GuardableStep => {
     const existing = guarded.get(step)
@@ -244,7 +305,32 @@ export function guardWorkflow<T extends GuardableWorkflow>(
     workflow.steps[id] = guard(step)
   }
 
-  if (Array.isArray(workflow.stepGraph)) rewriteGraph(workflow.stepGraph, guard)
+  if (Array.isArray(workflow.stepGraph)) {
+    rewriteGraph(workflow.stepGraph, (step) => {
+      covered.add(step.id)
+      return guard(step)
+    })
+  } else {
+    for (const id of Object.keys(workflow.steps)) covered.add(id)
+  }
+
+  Object.defineProperty(workflow, COVERAGE, { value: covered, enumerable: false, configurable: true })
 
   return workflow
+}
+
+export type GuardedStepSource = { steps?: Record<string, unknown> }
+
+/**
+ * The step ids a guarded workflow emits for itself, so an observer can be told to leave them alone.
+ *
+ * Not every entry in a workflow's step map is what the engine runs: mapping, agent, and tool entries are declared in the graph
+ * by id and built into a fresh shell at execution time, so the map's copy is never called and the guard never sees them.
+ * Reporting those as guarded would silence the observer for steps nothing else reports, and they would vanish from the trace.
+ * The answer is what the graph rewrite actually reached, recorded at guard time.
+ */
+export function guardedStepIds(workflow: GuardedStepSource): string[] {
+  const covered = (workflow as Record<symbol, unknown>)[COVERAGE]
+  if (covered instanceof Set) return [...(covered as Set<string>)]
+  return Object.keys(workflow.steps ?? {})
 }

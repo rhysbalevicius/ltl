@@ -4,14 +4,15 @@ export type {
   BlockedResult,
   GuardableStep,
   GuardableWorkflow,
+  GuardedStepSource,
   GuardWorkflowOptions,
   ViolationDetail,
   ViolationResumePayload,
   ViolationSuspendPayload,
 } from './guard-workflow.js'
-export { guardStep, guardWorkflow, VIOLATION_KEY } from './guard-workflow.js'
-export type { GuardedStepSource, ObserveRunOptions, RunObservation } from './observe.js'
-export { guardedStepIds, observeRun } from './observe.js'
+export { guardedStepIds, guardStep, guardWorkflow, isGuardedStep, VIOLATION_KEY } from './guard-workflow.js'
+export type { ObserveRunOptions, RunObservation } from './observe.js'
+export { observeRun } from './observe.js'
 export type { JsonlRecorder, JsonlRecorderOptions } from './record.js'
 export { createJsonlRecorder, readJsonlTrace } from './record.js'
 export type { Policy, PolicyCtx, Violation, ViolationResult, ViolationSummary } from './policy.js'

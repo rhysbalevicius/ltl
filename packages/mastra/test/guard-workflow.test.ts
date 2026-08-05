@@ -5,7 +5,7 @@ import { createMonitor, LTL, P } from '@rhysbalevicius/ltl-core'
 import type { Monitor, Rule, TraceEvent } from '@rhysbalevicius/ltl-core'
 import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTraceSource, guardWorkflow, VIOLATION_KEY } from '../src/index.js'
+import { createTraceSource, guardStep, guardWorkflow, ViolationError, VIOLATION_KEY } from '../src/index.js'
 import type { GuardDecision } from '../src/index.js'
 
 const SEC_01: Rule = {
@@ -158,6 +158,74 @@ describe('guarding a real workflow', () => {
 
     expect(transferBody).not.toHaveBeenCalled()
     expect(result.status).toBe('canceled')
+  })
+
+  it('throws out of the step, so a host without an abort hook still stops', async () => {
+    // The engine's own cancellation is the polite path; the throw is what makes the guard load-bearing when there is none.
+    const monitor = createMonitor({ rules: [{ ...SEC_01, mode: 'abort' }] })
+    const step = createStep({
+      id: 'transferFunds',
+      inputSchema: z.object({ amount: z.number() }),
+      outputSchema: z.object({ transferred: z.number() }),
+      execute: async (params) => transferBody(params as { inputData: { amount: number } }),
+    })
+    const guarded = guardStep(monitor, step, { source: createTraceSource({ runId: 'r', now: () => 0 }) })
+
+    const execute = guarded.execute as unknown as (params: Record<string, unknown>) => Promise<unknown>
+    await expect(
+      execute({ inputData: { amount: 5000 }, suspend: () => undefined, bail: (result: unknown) => result }),
+    ).rejects.toThrow(ViolationError)
+    expect(transferBody).not.toHaveBeenCalled()
+  })
+
+  it('calls the engine abort hook before it throws', async () => {
+    const monitor = createMonitor({ rules: [{ ...SEC_01, mode: 'abort' }] })
+    const step = createStep({
+      id: 'transferFunds',
+      inputSchema: z.object({ amount: z.number() }),
+      outputSchema: z.object({ transferred: z.number() }),
+      execute: async (params) => transferBody(params as { inputData: { amount: number } }),
+    })
+    const guarded = guardStep(monitor, step, { source: createTraceSource({ runId: 'r', now: () => 0 }) })
+    const abort = vi.fn()
+
+    const execute = guarded.execute as unknown as (params: Record<string, unknown>) => Promise<unknown>
+    const rejection = execute({
+      inputData: { amount: 5000 },
+      suspend: () => undefined,
+      bail: (result: unknown) => result,
+      abort,
+    })
+
+    await expect(rejection).rejects.toBeInstanceOf(ViolationError)
+    expect(abort).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the rules that stopped it', async () => {
+    const monitor = createMonitor({ rules: [{ ...SEC_01, mode: 'abort' }] })
+    const step = createStep({
+      id: 'transferFunds',
+      inputSchema: z.object({ amount: z.number() }),
+      outputSchema: z.object({ transferred: z.number() }),
+      execute: async (params) => transferBody(params as { inputData: { amount: number } }),
+    })
+    const guarded = guardStep(monitor, step, { source: createTraceSource({ runId: 'r', now: () => 0 }) })
+
+    const execute = guarded.execute as unknown as (params: Record<string, unknown>) => Promise<unknown>
+    const error: ViolationError = await execute({
+      inputData: { amount: 5000 },
+      suspend: () => undefined,
+      bail: (result: unknown) => result,
+    }).then(
+      () => {
+        throw new Error('expected the guard to throw')
+      },
+      (thrown: unknown) => thrown as ViolationError,
+    )
+
+    expect(error.message).toContain('SEC-01')
+    expect(error.violations.map((violation) => violation.ruleId)).toEqual(['SEC-01'])
+    expect(error.event.kind).toBe('step.start')
   })
 })
 
