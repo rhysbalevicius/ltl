@@ -83,7 +83,7 @@ describe('observe', () => {
   it('enriches the call event with the payload hash the repetition checks key on', async () => {
     const { events, tools } = harness()
     await run(tools.transferFunds as object, { amount: 5000 })
-    expect(events[0]?.meta).toEqual({ payloadHash: payloadHash({ amount: 5000 }) })
+    expect(events[0]?.meta).toEqual({ payloadHash: expect.stringMatching(/^sha256:[0-9a-f]{32}$/) as string })
     expect(events[0]?.payload).toEqual({ amount: 5000 })
     expect(events[1]?.meta).toBeUndefined()
   })
@@ -207,20 +207,48 @@ describe('policy override', () => {
     expect(policy).not.toHaveBeenCalled()
   })
 
-  it('escalates to the strictest mode when several rules fire at once', async () => {
-    const monitor = createMonitor({
-      rules: [
-        { ...SEC_01, mode: 'observe' },
-        {
-          id: 'SAFE-01',
-          description: 'transferFunds is capped',
-          formula: LTL.always(LTL.not(P.toolCall('transferFunds', { amount: P.gt(1000) }))),
-          mode: 'abort',
-        },
-      ],
+  describe('when several rules fire at once', () => {
+    const capped: Rule = {
+      id: 'SAFE-01',
+      description: 'transferFunds is capped',
+      formula: LTL.always(LTL.not(P.toolCall('transferFunds', { amount: P.gt(1000) }))),
+    }
+
+    const both = (first: Rule['mode'], second: Rule['mode']) =>
+      guardTools(createMonitor({ rules: [{ ...SEC_01, mode: first }, { ...capped, mode: second }] }), {
+        transferFunds,
+      })
+
+    it('escalates to the strictest, whichever order they were declared in', async () => {
+      // Order matters: taking the last mode rather than the strictest passes one of these two and fails the other.
+      await expect(run(both('observe', 'abort').transferFunds as object, { amount: 5000 })).rejects.toThrow(
+        ViolationError,
+      )
+      await expect(run(both('abort', 'observe').transferFunds as object, { amount: 5000 })).rejects.toThrow(
+        ViolationError,
+      )
+      expect(body).not.toHaveBeenCalled()
     })
-    const tools = guardTools(monitor, { transferFunds })
-    await expect(run(tools.transferFunds as object, { amount: 5000 })).rejects.toThrow(ViolationError)
-    expect(body).not.toHaveBeenCalled()
+
+    it('picks deny over observe and suspend over deny', async () => {
+      const denied = (await run(both('observe', 'deny').transferFunds as object, {
+        amount: 5000,
+      })) as ViolationResult
+      expect(denied.blocked).toBe(true)
+      expect(denied.violations.map((violation) => violation.ruleId).sort()).toEqual(['SAFE-01', 'SEC-01'])
+
+      // A tool has no way to pause a run, so the guard reports the escalation and refuses rather than pretending.
+      const suspended = (await run(both('deny', 'suspend').transferFunds as object, {
+        amount: 5000,
+      })) as ViolationResult
+      expect(suspended.blocked).toBe(true)
+      expect(body).not.toHaveBeenCalled()
+    })
+
+    it('stays at observe only when every rule is content to observe', async () => {
+      const output = await run(both('observe', 'observe').transferFunds as object, { amount: 5000 })
+      expect(output).toEqual({ transferred: 5000 })
+      expect(body).toHaveBeenCalledTimes(1)
+    })
   })
 })

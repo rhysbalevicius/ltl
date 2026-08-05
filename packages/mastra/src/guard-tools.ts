@@ -1,6 +1,7 @@
 import type { Action, Monitor, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'
 import type { Policy, Violation, ViolationResult } from './policy.js'
 import { decide, violationResult, violationsOf, ViolationError } from './policy.js'
+import { gateFor } from './gate.js'
 import type { TraceSource } from './trace.js'
 import { createTraceSource } from './trace.js'
 
@@ -67,6 +68,9 @@ function reclone<T extends object>(tool: T, execute: AnyExecute): T {
  * every property permanently on the first attempt — after which the guard would stop guarding, since a safety property that has
  * already failed reports no further change — and would spend call budgets and trip loop detection on work that never ran.
  * Refusals reach telemetry through `onDecision` instead.
+ *
+ * Interceptions are serialised per monitor while the tool bodies are not, so two concurrent calls cannot both judge the state
+ * before either commits, and cannot draft the same sequence number. A policy that throws fails closed: the body does not run.
  */
 export function guardTools<T extends Record<string, GuardableTool>>(
   monitor: Monitor,
@@ -74,6 +78,7 @@ export function guardTools<T extends Record<string, GuardableTool>>(
   options: GuardToolsOptions = {},
 ): T {
   const source = options.source ?? createTraceSource()
+  const gate = gateFor(monitor)
   const commit = (event: TraceEvent) => {
     source.commit(event)
     monitor.step(event)
@@ -87,18 +92,30 @@ export function guardTools<T extends Record<string, GuardableTool>>(
     const inner = tool.execute as AnyExecute | undefined
 
     const execute: AnyExecute = async (input, context) => {
-      const candidate = source.toolCall(name, input)
-      const verdicts = monitor.peek(candidate)
-      const violations = violationsOf(verdicts)
+      const decision = await gate(async () => {
+        const candidate = source.toolCall(name, input)
+        const verdicts = monitor.peek(candidate)
+        const violations = violationsOf(verdicts)
 
-      const action = await decide(options.policy, violations, {
-        event: candidate,
-        verdicts,
-        site: 'tool',
-        abortSignal: (context as ToolExecutionContext | undefined)?.abortSignal,
+        let action: Action
+        try {
+          action = await decide(options.policy, violations, {
+            event: candidate,
+            verdicts,
+            site: 'tool',
+            abortSignal: (context as ToolExecutionContext | undefined)?.abortSignal,
+          })
+        } catch (error) {
+          options.onDecision?.({ action: 'abort', event: candidate, violations, verdicts })
+          throw error
+        }
+
+        options.onDecision?.({ action, event: candidate, violations, verdicts })
+        if (action === 'observe') commit(candidate)
+        return { action, candidate, violations }
       })
 
-      options.onDecision?.({ action, event: candidate, violations, verdicts })
+      const { action, candidate, violations } = decision
 
       if (action === 'deny' || action === 'suspend') {
         const result: ViolationResult = violationResult(violations)
@@ -109,11 +126,10 @@ export function guardTools<T extends Record<string, GuardableTool>>(
 
       if (action === 'abort') throw new ViolationError(violations, candidate)
 
-      commit(candidate)
       if (inner === undefined) return undefined
 
       const output = await inner(input, context)
-      commit(source.toolResult(name, output))
+      await gate(() => commit(source.toolResult(name, output)))
       return output
     }
 
