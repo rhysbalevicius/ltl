@@ -3,12 +3,14 @@ import {
   compileFormula,
   describeFormula,
   evaluatePast,
+  EXTREME_BOUND_THRESHOLD,
   initialState,
   inspectAutomaton,
   LTL,
   P,
   resolveAutomaton,
   stepAutomaton,
+  validateFormula,
 } from '../src/index.js'
 import type { AutomatonState, AutomatonVerdict, Formula, Program, TraceEvent } from '../src/index.js'
 
@@ -207,7 +209,7 @@ describe('end-of-run resolution', () => {
 })
 
 describe('state size bound', () => {
-  it('keeps slots at the subformula count and obligations at k+1 over a long run', () => {
+  it('keeps slots at the subformula count and obligations at exactly k over a long run', () => {
     const within = 50
     const formula = LTL.always(LTL.eventually(b, { within }))
     const program = compileFormula(formula)
@@ -228,8 +230,31 @@ describe('state size bound', () => {
     expect(state.violated).toBe(false)
     expect([...slots]).toEqual([program.nodes.length])
     expect(program.nodes.length).toBe(2)
-    expect(maxObligations).toBeGreaterThan(0)
-    expect(maxObligations).toBeLessThanOrEqual(within + 1)
+    // Exactly k, not k+1: the obligation opened at the current tick is the one discharged by the deadline event.
+    expect(maxObligations).toBe(within)
+  })
+
+  it('holds the same bound at every window, right up to the event that breaks the rule', () => {
+    for (const within of [1, 2, 3, 17]) {
+      const program = compileFormula(LTL.always(LTL.eventually(b, { within })))
+      let state = initialState(program)
+      let maxObligations = 0
+
+      for (let seq = 0; seq < 200; seq += 1) {
+        const event: TraceEvent = { runId: 'run-1', seq, ts: seq, kind: 'tool.call', name: 'c' }
+        state = stepAutomaton(program, state, event).state
+        maxObligations = Math.max(maxObligations, inspectAutomaton(state).obligations)
+      }
+
+      expect(state.violated).toBe(true)
+      expect(maxObligations).toBe(within)
+    }
+  })
+
+  it('says how much state a bound costs without overstating it', () => {
+    const warning = validateFormula(LTL.always(LTL.eventually(b, { within: EXTREME_BOUND_THRESHOLD + 1 }))).warnings[0]
+    expect(warning?.code).toBe('extreme-bound')
+    expect(warning?.message).toContain(`keeps up to ${EXTREME_BOUND_THRESHOLD + 1} obligations`)
   })
 
   it('drops every obligation once the property is violated', () => {

@@ -73,7 +73,7 @@ describe('the extreme-bound lint', () => {
         path: 'rules[0].formula.operand.consequent.within',
         code: 'extreme-bound',
         message:
-          'a bound of 10001 keeps up to 10002 obligations open per rule; obligation state is O(k), so consider a tighter window',
+          'a bound of 10001 keeps up to 10001 obligations open per rule; obligation state is O(k), so consider a tighter window',
       },
     ])
     expect(EXTREME_BOUND_THRESHOLD).toBe(10_000)

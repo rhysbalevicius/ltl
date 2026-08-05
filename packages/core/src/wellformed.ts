@@ -112,7 +112,7 @@ function validateBound(value: unknown, path: string, issues: ValidationIssue[], 
     warnings.push({
       path,
       code: 'extreme-bound',
-      message: `a bound of ${value} keeps up to ${value + 1} obligations open per rule; obligation state is O(k), so consider a tighter window`,
+      message: `a bound of ${value} keeps up to ${value} obligations open per rule; obligation state is O(k), so consider a tighter window`,
     })
   }
 }
