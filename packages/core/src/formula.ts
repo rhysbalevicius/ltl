@@ -1,6 +1,8 @@
+import type { Matcher } from './matcher'
 import type { Prop } from './proposition'
 
-export type Atom = { kind: 'atom'; prop: Prop }
+/** `matcher` is present whenever the atom came from the serializable front door; `P.custom` atoms carry only the compiled prop (DESIGN §6, §7). */
+export type Atom = { kind: 'atom'; prop: Prop; matcher?: Matcher }
 export type Not = { kind: 'not'; operand: Formula }
 export type And = { kind: 'and'; operands: readonly Formula[] }
 export type Or = { kind: 'or'; operands: readonly Formula[] }

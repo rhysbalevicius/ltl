@@ -1,6 +1,25 @@
 export type { TraceEvent, TraceEventKind } from './event'
 export type { Prop } from './proposition'
 export type {
+  ValidationIssue,
+  ValidationReport,
+  ValidationWarning,
+} from './errors'
+export { ValidationError } from './errors'
+export type { FieldMatcher, FieldMatcherOp, JsonValue, Matcher } from './matcher'
+export {
+  compileMatcher,
+  describeMatcher,
+  isMatcher,
+  isProp,
+  parseMatcher,
+  toProp,
+  TRACE_EVENT_KINDS,
+  validateMatcher,
+} from './matcher'
+export type { PayloadMatchers } from './p'
+export { P } from './p'
+export type {
   Always,
   And,
   Atom,
