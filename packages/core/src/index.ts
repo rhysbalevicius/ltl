@@ -35,6 +35,20 @@ export type {
   Prev,
   Since,
 } from './formula'
+export type { EventuallyOptions, FormulaInput } from './ltl'
+export { LTL } from './ltl'
+export {
+  BOOLEAN_KINDS,
+  containsAlways,
+  EXTREME_BOUND_THRESHOLD,
+  firstFutureKind,
+  FORMULA_KINDS,
+  FUTURE_KINDS,
+  isPastDefinite,
+  PAST_KINDS,
+  subformulas,
+  validateFormula,
+} from './wellformed'
 export type { Rule } from './rule'
 export type {
   Action,
