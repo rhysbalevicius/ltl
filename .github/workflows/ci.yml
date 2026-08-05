@@ -31,3 +31,7 @@ jobs:
 
       - name: Build
         run: pnpm run build
+
+      - name: Packaging
+        run: pnpm run check:package
+
