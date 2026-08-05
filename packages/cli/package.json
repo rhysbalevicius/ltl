@@ -22,7 +22,8 @@
     "agents"
   ],
   "files": [
-    "dist"
+    "dist",
+    "src"
   ],
   "bin": {
     "ltl": "./dist/cli.js"
