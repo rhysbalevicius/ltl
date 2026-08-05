@@ -36,6 +36,8 @@ then open <http://localhost:5173/?artifacts=demo>.
 ltl check traces/ --rules rules.ts
 ```
 
+Full documentation is in **[docs/](docs/)** — [quickstart](docs/quickstart.md), [writing rules](docs/authoring.md), [enforcement](docs/enforcement.md), [CI](docs/ci.md), [static analysis](docs/analysis.md), [artifact format](docs/artifacts.md), and, for contributors, [how it works](docs/internals.md), [the event model](docs/event-model.md), and [extending the engine](docs/extending.md).
+
 ## Enforcement modes
 
 A rule carries a mode, and the mode is the only thing that changes between watching and stopping.
@@ -119,7 +121,7 @@ Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.j
 | `@rhysbalevicius/ltl-cli` | The `ltl` binary. `ltl check` over recorded traces for CI, and `ltl analyze` when the analysis package is installed. |
 | `@rhysbalevicius/ltl-analyze` | Optional static analysis over rule sets: vacuity, consistency, witness synthesis, and verification against a declared workflow graph. Carries z3, dynamically imported, CI-time only. |
 | `apps/viewer` | Standalone artifact viewer — timeline lanes, scrubber, rules-by-traces matrix. Not published. |
-| `examples` | The demo: the treasury agent and workflow, the recorded corpus, and the staged script. Not published. |
+| [`examples`](examples) | The demo: the treasury agent and workflow, the recorded corpus, and the staged script. Not published. |
 
 ## Development
 

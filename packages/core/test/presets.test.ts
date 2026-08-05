@@ -123,6 +123,13 @@ describe('neverAfter', () => {
 describe('respondWithin', () => {
   const rule = Presets.respondWithin(P.toolCall(), P.toolResult())
 
+  it('names a tool the way every other preset does', () => {
+    // The body always resolved a string; only the parameter type disagreed, which made the documented form uncompilable.
+    const byName = Presets.respondWithin('fetch', 'fetch', { within: 3 })
+    expect(describeFormula(byName.formula)).toBe('G(toolCall(fetch) -> F<=3 toolResult(fetch))')
+    expect(byName.id).toBe('PRESET/respond-within/fetch-fetch')
+  })
+
   it('defaults its window to twenty events', () => {
     expect(rule.id).toBe('PRESET/respond-within/toolCall-toolResult')
     expect(rule.description).toBe('every toolCall is answered by toolResult within 20 events')

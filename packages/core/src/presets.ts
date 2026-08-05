@@ -114,7 +114,7 @@ export const Presets = {
    * Layer 2: `Patterns.response(p, q, { within })`
    * Layer 1: `G(p -> F<=k q)`
    */
-  respondWithin: (p: FormulaInput, q: FormulaInput, options: RespondWithinOptions = {}): Rule => {
+  respondWithin: (p: ToolRef, q: ToolRef, options: RespondWithinOptions = {}): Rule => {
     const within = options.within ?? DEFAULT_WITHIN
     const trigger = resolve(p, (name) => P.toolCall(name))
     const response = resolve(q, (name) => P.toolResult(name))

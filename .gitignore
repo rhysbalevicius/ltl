@@ -6,3 +6,4 @@ coverage/
 .DS_Store
 *.log
 apps/viewer/public/demo/
+examples/.docs-check/
