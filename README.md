@@ -83,6 +83,21 @@ const run = await workflow.createRun()
 observeRun(monitor, run, { guardedSteps: guardedStepIds(workflow), onEvent: recorder.record })
 ```
 
+## Static analysis
+
+`ltl analyze` reasons about a rule set before anything runs, using a solver that never touches the runtime path. It lives in its own optional package because it carries one.
+
+```
+ltl analyze vacuity rules.ts          # rules that pass for the wrong reasons
+ltl analyze consistency rules.ts      # whether the rules can all hold at once
+ltl analyze witness rules.ts SEC-01   # the shortest trace that breaks one rule
+ltl analyze verify rules.ts --workflow workflow.ts
+```
+
+**Vacuity** separates three ways a rule can be worthless: one no trace satisfies is broken, one whose antecedent the other rules make impossible holds vacuously, and one the rest of the set already forces adds nothing. **Consistency** answers whether the rules can hold together, and names the smallest group that cannot when they cannot. **Witness** synthesises the shortest trace that breaks one rule while every other rule holds — a test fixture, generated. **Verify** walks every step order a workflow declaration permits and checks the rules against each one; a rule that depends on which tool an agent picks, or on whether a human is asked, is reported as out of scope rather than quietly marked clean.
+
+Every trace these produce is replayed through the engine before it is reported. A mistake in the encoding becomes a refusal rather than a wrong answer, which is what lets the analysis say "this rule can never fire" and be believed.
+
 ## CI
 
 `ltl check` is lenient by default: an obligation a killed run left open surfaces as `unresolved` in the summary but does not fail the build, because a run that simply stopped is not evidence that a property broke. `--strict` promotes it.
@@ -101,8 +116,8 @@ Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.j
 | --- | --- |
 | `@rhysbalevicius/ltl-core` | The engine. Pure TypeScript, zero runtime dependencies: event model, propositions, formula combinators, presets, native checks, monitor transition, verdict types. |
 | `@rhysbalevicius/ltl-mastra` | The guard. The only published package that imports Mastra: tool wrapping, workflow-step wrapping, run observation, JSONL trace recording. |
-| `@rhysbalevicius/ltl-cli` | The `ltl` binary. `ltl check` over recorded traces for CI. |
-| `@rhysbalevicius/ltl-analyze` | Optional static analysis over rule sets (z3, CLI-time only). |
+| `@rhysbalevicius/ltl-cli` | The `ltl` binary. `ltl check` over recorded traces for CI, and `ltl analyze` when the analysis package is installed. |
+| `@rhysbalevicius/ltl-analyze` | Optional static analysis over rule sets: vacuity, consistency, witness synthesis, and verification against a declared workflow graph. Carries z3, dynamically imported, CI-time only. |
 | `apps/viewer` | Standalone artifact viewer — timeline lanes, scrubber, rules-by-traces matrix. Not published. |
 | `examples` | The demo: the treasury agent and workflow, the recorded corpus, and the staged script. Not published. |
 

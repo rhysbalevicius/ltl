@@ -49,6 +49,7 @@
     "@rhysbalevicius/ltl-core": "workspace:*"
   },
   "devDependencies": {
+    "@rhysbalevicius/ltl-analyze": "workspace:*",
     "@types/node": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
