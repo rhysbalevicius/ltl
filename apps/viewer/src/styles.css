@@ -1,0 +1,105 @@
+@import 'tailwindcss';
+@import '@xyflow/react/dist/style.css';
+
+/*
+ * An instrument panel, not a dashboard.
+ *
+ * The subject is a run plotted against discrete time, which is what a logic analyser draws: signal state along a shared time
+ * axis, read at a cursor. Everything is snapped to the sequence pitch, the panel is set entirely in one monospaced face with
+ * contrast carried by scale and weight, and the four verdict hues are the lattice rather than decoration.
+ */
+@theme {
+  --color-panel: #0e1319;
+  --color-rail: #161d26;
+  --color-edge: #232c38;
+  --color-ink: #c7d2de;
+  --color-dim: #6b7a8c;
+
+  --color-satisfied: #3fb98f;
+  --color-pending: #e0a63c;
+  --color-violated: #e2564e;
+  --color-unresolved: #5d6b7d;
+
+  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+
+  --text-micro: 0.625rem;
+  --text-label: 0.6875rem;
+  --text-read: 0.75rem;
+  --text-rule: 0.8125rem;
+  --text-title: 1.375rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-panel);
+    color: var(--color-ink);
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* An engraved label: the silkscreen on a front panel, not a heading. */
+  .silkscreen {
+    font-size: var(--text-micro);
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--color-dim);
+  }
+
+  /*
+   * The signature: a broken rule is a broken line.
+   *
+   * A safety violation is irrecoverable, so the lane does not merely change colour — its baseline snaps and the remaining run
+   * sits lower behind a torn edge. It reads at a glance, in greyscale, and without distinguishing red from green.
+   */
+  .lane-break {
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 0 38%, 6px 38%, 6px 100%, 0 100%);
+  }
+
+  .torn {
+    background-image: linear-gradient(
+      135deg,
+      transparent 0 3px,
+      color-mix(in oklab, var(--color-violated) 55%, transparent) 3px 4px,
+      transparent 4px 7px
+    );
+    background-size: 7px 7px;
+  }
+
+  /* The scrubber cursor: a hairline that owns the full height of the plot. */
+  .cursor-line {
+    box-shadow: 0 0 0 0.5px color-mix(in oklab, var(--color-ink) 40%, transparent);
+  }
+}
+
+/* React Flow supplies pan and zoom; every painted surface here is ours. */
+.react-flow__attribution {
+  display: none;
+}
+
+.react-flow {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
