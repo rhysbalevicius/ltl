@@ -1,0 +1,51 @@
+{
+  "name": "@rhysbalevicius/ltl-mastra",
+  "version": "0.1.0",
+  "description": "Mastra adapter for @rhysbalevicius/ltl-core: tool and workflow-step guards, run observation, and JSONL trace recording.",
+  "license": "MIT",
+  "type": "module",
+  "author": "Rhys Balevicius",
+  "homepage": "https://github.com/rhysbalevicius/ltl#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhysbalevicius/ltl.git",
+    "directory": "packages/mastra"
+  },
+  "bugs": {
+    "url": "https://github.com/rhysbalevicius/ltl/issues"
+  },
+  "keywords": ["ltl", "mastra", "runtime-verification", "guardrails", "agents", "workflows"],
+  "sideEffects": false,
+  "files": ["dist"],
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rhysbalevicius/ltl-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
