@@ -98,7 +98,8 @@ describe('guarding a real workflow', () => {
 
     expect(transferBody).not.toHaveBeenCalled()
     expect(JSON.stringify(resumed)).toContain('SEC-01')
-    expect(events).toEqual([])
+    // The pause and the resume both really happened; the step itself never did.
+    expect(events.map((event) => event.kind)).toEqual(['run.suspend', 'run.resume'])
   })
 
   it('runs the inner step when the human proceeds, and records that it happened', async () => {
@@ -114,7 +115,9 @@ describe('guarding a real workflow', () => {
 
     expect(transferBody).toHaveBeenCalledTimes(1)
     expect(resumed.status).toBe('success')
-    expect(events.map((event) => `${event.kind} ${event.name}`)).toEqual([
+    expect(events.map((event) => `${event.kind} ${event.name ?? ''}`.trim())).toEqual([
+      'run.suspend',
+      'run.resume',
       'step.start transferFunds',
       'step.finish transferFunds',
     ])

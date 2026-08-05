@@ -119,6 +119,7 @@ export function guardStep<T extends GuardableStep>(
   const source = options.source ?? createTraceSource()
   const inner = step.execute as unknown as AnyExecute
   const commit = (event: TraceEvent) => {
+    source.commit(event)
     monitor.step(event)
     options.onEvent?.(event)
   }
@@ -130,9 +131,17 @@ export function guardStep<T extends GuardableStep>(
   }
 
   const execute = async (params: StepExecuteParams): Promise<unknown> => {
+    // A resume is a run-level fact no wrapper other than this one is positioned to see, and the human-approval preset reads it.
+    if (params.resumeData !== undefined) commit(source.lifecycle('run.resume', { step: step.id }))
+
     if (isViolationResume(params.resumeData)) {
       const detail = params.resumeData[VIOLATION_KEY]
       if (params.resumeData.proceed !== true) return params.bail(blockedResult(detail))
+      commit(source.stepStart(step.id, params.inputData))
+      return runInner(params)
+    }
+
+    if (params.resumeData !== undefined) {
       commit(source.stepStart(step.id, params.inputData))
       return runInner(params)
     }
@@ -150,6 +159,8 @@ export function guardStep<T extends GuardableStep>(
     options.onDecision?.({ action, event: candidate, violations, verdicts })
 
     if (action === 'suspend') {
+      // Emitted here rather than read off the run stream: the guard is the only thing that knows the pause is about to happen.
+      commit(source.lifecycle('run.suspend', { step: step.id }))
       const payload: ViolationSuspendPayload = { [VIOLATION_KEY]: violationDetail(violations) }
       return params.suspend(payload)
     }

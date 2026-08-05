@@ -10,6 +10,10 @@ export type {
   ViolationSuspendPayload,
 } from './guard-workflow'
 export { guardStep, guardWorkflow, VIOLATION_KEY } from './guard-workflow'
+export type { GuardedStepSource, ObserveRunOptions, RunObservation } from './observe'
+export { guardedStepIds, observeRun } from './observe'
+export type { JsonlRecorder, JsonlRecorderOptions } from './record'
+export { createJsonlRecorder, readJsonlTrace } from './record'
 export type { Policy, PolicyCtx, Violation, ViolationResult, ViolationSummary } from './policy'
 export {
   decide,

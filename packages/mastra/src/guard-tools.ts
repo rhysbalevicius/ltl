@@ -75,6 +75,7 @@ export function guardTools<T extends Record<string, GuardableTool>>(
 ): T {
   const source = options.source ?? createTraceSource()
   const commit = (event: TraceEvent) => {
+    source.commit(event)
     monitor.step(event)
     options.onEvent?.(event)
   }

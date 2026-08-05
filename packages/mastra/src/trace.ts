@@ -25,11 +25,15 @@ export type TraceSourceOptions = {
  * Numbers and timestamps the events of one run.
  *
  * `seq` is the engine's clock, so it has to advance once per event and never restart mid-run; keeping it here rather than
- * reading it from the host means a guard emits a well-ordered trace whether or not a workflow is driving it.
+ * reading it from the host means a guard emits a well-ordered trace whether or not a workflow is driving it. Builders draft an
+ * event at the current position without advancing, and `commit` advances — so a candidate that is refused, and therefore never
+ * happened, leaves no hole in the numbering.
  */
 export interface TraceSource {
   readonly runId: string
   readonly seq: number
+  /** Advances the clock. A drafted event that is never committed — a refused call — leaves no gap in the numbering. */
+  commit(event: TraceEvent): TraceEvent
   event(kind: TraceEventKind, name?: string, payload?: unknown, meta?: Record<string, unknown>): TraceEvent
   toolCall(name: string, payload: unknown): TraceEvent
   toolResult(name: string, payload: unknown): TraceEvent
@@ -51,7 +55,6 @@ export function createTraceSource(options: TraceSourceOptions = {}): TraceSource
     meta?: Record<string, unknown>,
   ): TraceEvent => {
     const built: TraceEvent = { runId, seq, ts: now(), kind }
-    seq += 1
     if (name !== undefined) built.name = name
     if (payload !== undefined) built.payload = payload
     if (meta !== undefined) built.meta = meta
@@ -62,6 +65,10 @@ export function createTraceSource(options: TraceSourceOptions = {}): TraceSource
     runId,
     get seq() {
       return seq
+    },
+    commit: (built) => {
+      seq += 1
+      return built
     },
     event,
     toolCall: (name, payload) => event('tool.call', name, payload, { payloadHash: payloadHash(payload) }),
