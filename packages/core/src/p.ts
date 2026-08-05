@@ -12,7 +12,7 @@ function build(kind: TraceEventKind, name?: string, payload?: PayloadMatchers): 
 }
 
 /**
- * The proposition front door (DESIGN §6).
+ * The proposition front door.
  *
  * The event builders return serializable matchers; the field builders return the payload vocabulary those matchers accept.
  * `P.custom` is the escape hatch: it returns a `Prop` directly, so it renders by name only and cannot ship as data.

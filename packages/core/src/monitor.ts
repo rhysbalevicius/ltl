@@ -11,7 +11,7 @@ export type MonitorSpec = {
   rules: readonly Rule[]
   /** Global default when a rule carries no `mode`. */
   onViolation?: Action
-  /** Shorthand for a global `'abort'` policy — the demo flag (DESIGN §9). */
+  /** Shorthand for a global `'abort'` policy — the demo flag. */
   enforce?: boolean
 }
 
@@ -30,7 +30,7 @@ export type Transition = {
 }
 
 export interface Monitor {
-  /** Evaluates a candidate event and discards the resulting state — the enforcement hook (DESIGN §8). */
+  /** Evaluates a candidate event and discards the resulting state — the enforcement hook. */
   peek(event: TraceEvent): VerdictEvent[]
   /** Commits an event. */
   step(event: TraceEvent): VerdictEvent[]
@@ -111,7 +111,7 @@ function verdictOf(
 }
 
 /**
- * Builds a monitor over a rule set (DESIGN §8).
+ * Builds a monitor over a rule set.
  *
  * The transition is pure and the state immutable, which is what lets enforcement, replay, timeline scrubbing, and CI batch
  * checking be the same function called in different loops. `peek` is that function with the new state discarded.
@@ -187,7 +187,7 @@ export function createMonitor(spec: MonitorSpec): Monitor {
   }
 }
 
-/** Batch checking is the same transition folded over a recorded trace — no second engine (DESIGN §8). */
+/** Batch checking is the same transition folded over a recorded trace — no second engine. */
 export function checkTrace(
   spec: MonitorSpec,
   events: readonly TraceEvent[],

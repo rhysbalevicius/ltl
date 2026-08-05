@@ -14,7 +14,7 @@ export type ValidationReport = {
   warnings: readonly ValidationWarning[]
 }
 
-/** Construction-time rejection carrying every issue found, not just the first (DESIGN §13). */
+/** Construction-time rejection carrying every issue found, not just the first. */
 export class ValidationError extends Error {
   readonly issues: readonly ValidationIssue[]
 

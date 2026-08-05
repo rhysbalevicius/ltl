@@ -50,7 +50,7 @@ describe('operand lifting', () => {
 })
 
 describe('combinator construction', () => {
-  it('builds SEC-01 exactly as DESIGN §4 writes it', () => {
+  it('builds the reference approval rule the way the consumer API writes it', () => {
     const formula = LTL.always(LTL.implies(transfer, LTL.once(approve)))
     expect(formula.kind).toBe('always')
     expect(formula.operand.kind).toBe('implies')
@@ -63,7 +63,7 @@ describe('combinator construction', () => {
     ])
   })
 
-  it('builds every operator in the §7 list', () => {
+  it('builds every operator in the Layer 1 vocabulary', () => {
     const built: readonly Formula[] = [
       LTL.not(transfer),
       LTL.and(transfer, approve),

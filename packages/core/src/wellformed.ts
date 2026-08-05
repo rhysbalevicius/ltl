@@ -33,11 +33,11 @@ export const PAST_KINDS: ReadonlySet<FormulaKind> = new Set<FormulaKind>([
 
 export const FUTURE_KINDS: ReadonlySet<FormulaKind> = new Set<FormulaKind>(['next', 'eventually'])
 
-/** Bound above which obligation state stops being free; a lint, never a rejection (DESIGN §13). */
+/** Bound above which obligation state stops being free; a lint, never a rejection. */
 export const EXTREME_BOUND_THRESHOLD = 10_000
 
 export const UNBOUNDED_LIVENESS_MESSAGE =
-  "`eventually` requires a bound — write LTL.eventually(f, { within: k }). Unbounded liveness has no finite-prefix verdict and is rejected at construction (DESIGN §13); it arrives in v1.1 via formula progression"
+  "`eventually` requires a bound — write LTL.eventually(f, { within: k }). Unbounded liveness has no finite-prefix verdict and is rejected at construction; it arrives in v1.1 via formula progression"
 
 export const NESTED_ALWAYS_MESSAGE =
   '`always` may only appear at the root of a rule formula — wrap the whole property rather than a part of it, since a nested `always` could never settle before the run ends'
@@ -81,7 +81,7 @@ export function subformulas(formula: Formula): readonly Formula[] {
   return collected
 }
 
-/** True when the subtree contains no `next` or `eventually`, so it can be folded by the past recurrence alone (DESIGN §8). */
+/** True when the subtree contains no `next` or `eventually`, so it can be folded by the past recurrence alone. */
 export function isPastDefinite(formula: Formula): boolean {
   return !subformulas(formula).some((node) => FUTURE_KINDS.has(node.kind))
 }
@@ -117,10 +117,10 @@ function validateBound(value: unknown, path: string, issues: ValidationIssue[], 
 }
 
 /**
- * Structural well-formedness for a formula subtree (DESIGN §13).
+ * Structural well-formedness for a formula subtree.
  *
- * Beyond the documented rejection of unbounded liveness, two restrictions fall out of the §8 state bound: `always` is a root-only
- * operator, and future operators may sit only under boolean connectives. Every rule shape in DESIGN §4 and §7 satisfies both.
+ * Beyond rejecting unbounded liveness, two restrictions fall out of the bounded-state guarantee: `always` is a root-only
+ * operator, and future operators may sit only under boolean connectives.
  */
 export function validateFormula(value: unknown, path = 'formula', isRoot = true): ValidationReport {
   const issues: ValidationIssue[] = []

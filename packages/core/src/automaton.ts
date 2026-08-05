@@ -107,7 +107,7 @@ function rOr(parts: readonly Residual[]): Residual {
  * Flattens a formula into an indexed program, children before parents.
  *
  * Leading `always` layers are peeled off: monitoring a safety property is exactly evaluating its body at every event, which is
- * why `always` is root-only (DESIGN §8).
+ * why `always` is root-only.
  */
 export function compileFormula(formula: Formula): Program {
   const nodes: ProgramNode[] = []
@@ -315,7 +315,7 @@ function expiryTick(residual: Residual, tick: number): number {
   }
 }
 
-/** Narrows a false result to the smallest subterm that forces it, so the viewer can highlight the failing span (DESIGN §15). */
+/** Narrows a false result to the smallest subterm that forces it, so the viewer can highlight the failing span. */
 function blame(program: Program, index: number, current: readonly boolean[]): number {
   const node = program.nodes[index] as ProgramNode
   switch (node.kind) {
@@ -339,7 +339,7 @@ export type StepOutcome = {
  * Advances one event.
  *
  * A violation latches: the property is falsified, so open obligations are dropped and later events cannot change the outcome.
- * That keeps state constant after failure and makes the verdict stream one transition per property, as DESIGN §9 describes.
+ * That keeps state constant after failure and makes the verdict stream one transition per property.
  */
 export function stepAutomaton(program: Program, state: AutomatonState, event: TraceEvent): StepOutcome {
   if (state.violated) {
@@ -412,7 +412,7 @@ function expiredNode(program: Program, obligation: Obligation, tick: number): nu
 }
 
 /**
- * End-of-run resolution (DESIGN §9).
+ * End-of-run resolution.
  *
  * A normally completed run turns an open obligation into a violation — the response really never came. A canceled or errored
  * run turns it into `unresolved` instead, so CI signal stays clean of noise from killed runs.
@@ -440,7 +440,7 @@ export function resolveAutomaton(
   }
 }
 
-/** Test and telemetry hook for the DESIGN §8 state bound: slots are O(|subformulas|), open obligations are O(k). */
+/** Test and telemetry hook for the state bound: slots are O(|subformulas|), open obligations are O(k). */
 export function inspectAutomaton(state: AutomatonState): { slots: number; obligations: number } {
   return { slots: state.values.length, obligations: state.obligations.length }
 }

@@ -24,7 +24,7 @@ const VIEWER = {
     p.startsWith('@tailwindcss/'),
 }
 
-/** Per-unit policy for DESIGN §3. `runtime` lists the only permitted entries in `dependencies`. */
+/** Per-unit policy for the workspace dependency law. `runtime` lists the only permitted entries in `dependencies`. */
 const POLICY = {
   'packages/core': {
     runtime: [],
@@ -123,7 +123,7 @@ for (const [unit, policy] of Object.entries(POLICY)) {
     for (const kind of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
       for (const name of Object.keys(manifest[kind] ?? {})) {
         if (!permits(policy.runtime, name)) {
-          fail(unit, null, `${kind} may not include '${name}' (DESIGN §3)`)
+          fail(unit, null, `${kind} may not include '${name}'`)
         }
       }
     }
@@ -131,7 +131,7 @@ for (const [unit, policy] of Object.entries(POLICY)) {
 
   for (const kind of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
     if (Object.hasOwn(manifest[kind] ?? {}, ANALYZE)) {
-      fail(unit, null, `${kind} may not include '${ANALYZE}' — the CLI reaches it by dynamic import only (DESIGN §3)`)
+      fail(unit, null, `${kind} may not include '${ANALYZE}' — the CLI reaches it by dynamic import only`)
     }
   }
 
@@ -147,25 +147,25 @@ for (const [unit, policy] of Object.entries(POLICY)) {
       if (pkg === null) continue
 
       if (pkg === ANALYZE) {
-        fail(unit, file, `'${ANALYZE}' must never be imported statically (DESIGN §3)`)
+        fail(unit, file, `'${ANALYZE}' must never be imported statically`)
         continue
       }
 
       for (const { family, owner } of CONFINED) {
         if (family.test(pkg) && unit !== owner) {
-          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner} (DESIGN §3)`)
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner}`)
         }
       }
 
       if (!isSource || policy.externalImports === null) continue
       if (pkg === 'node:builtin') {
         if (unit === 'packages/core') {
-          fail(unit, file, `core carries zero runtime dependencies and may not import '${specifier}' (DESIGN §3)`)
+          fail(unit, file, `core carries zero runtime dependencies and may not import '${specifier}'`)
         }
         continue
       }
       if (!permits(policy.externalImports, pkg)) {
-        fail(unit, file, `import of '${specifier}' is not permitted here (DESIGN §3)`)
+        fail(unit, file, `import of '${specifier}' is not permitted here`)
       }
     }
 
@@ -175,23 +175,23 @@ for (const [unit, policy] of Object.entries(POLICY)) {
 
       for (const { family, owner } of CONFINED) {
         if (family.test(pkg) && unit !== owner) {
-          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner} (DESIGN §3)`)
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner}`)
         }
       }
 
       if (!isSource || policy.externalImports === null) continue
       if (!permits([...policy.externalImports, ...policy.dynamicImports], pkg)) {
-        fail(unit, file, `dynamic import of '${specifier}' is not permitted here (DESIGN §3)`)
+        fail(unit, file, `dynamic import of '${specifier}' is not permitted here`)
       }
     }
   }
 }
 
 if (errors.length > 0) {
-  console.error('Dependency-rule violations (DESIGN §3):\n')
+  console.error('Dependency-rule violations:\n')
   for (const error of errors) console.error(`  ✗ ${error}`)
   console.error(`\n${errors.length} violation${errors.length === 1 ? '' : 's'}.`)
   process.exit(1)
 }
 
-console.log('Dependency rule (DESIGN §3): clean.')
+console.log('Dependency rule: clean.')

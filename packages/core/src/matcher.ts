@@ -11,7 +11,7 @@ export type JsonValue =
   | readonly JsonValue[]
   | { readonly [key: string]: JsonValue }
 
-/** The payload-field vocabulary. Deliberately small: every operator here is total, pure, and trivially serializable (DESIGN §6). */
+/** The payload-field vocabulary. Deliberately small: every operator here is total, pure, and trivially serializable. */
 export type FieldMatcher =
   | { op: 'eq'; value: JsonValue }
   | { op: 'ne'; value: JsonValue }
@@ -29,7 +29,7 @@ export type FieldMatcherOp = FieldMatcher['op']
  * The serializable front door for propositions.
  *
  * `kind` is typed as `string` rather than `TraceEventKind` on purpose: a rule set authored against a newer adapter must still
- * load on an older engine, matching nothing rather than failing to parse (DESIGN §5, forward-compatibility rule). The `P`
+ * load on an older engine, matching nothing rather than failing to parse — the forward-compatibility rule for the event model. The `P`
  * builders supply the typed path; parsing supplies the tolerant one, with a lint warning for kinds outside the current model.
  */
 export type Matcher = {
@@ -185,7 +185,7 @@ function validateFieldMatcher(value: unknown, path: string, issues: ValidationIs
   }
 }
 
-/** Structural validation for a candidate matcher. Issues reject; warnings surface as lints and never block construction (DESIGN §13). */
+/** Structural validation for a candidate matcher. Issues reject; warnings surface as lints and never block construction. */
 export function validateMatcher(value: unknown, path = 'matcher'): ValidationReport {
   const issues: ValidationIssue[] = []
   const warnings: ValidationWarning[] = []
@@ -365,7 +365,7 @@ export function isProp(value: Matcher | Prop): value is Prop {
   return typeof (value as Prop).predicate === 'function'
 }
 
-/** Accepts either authoring form and yields the single shape the engine sees (DESIGN §6). */
+/** Accepts either authoring form and yields the single shape the engine sees. */
 export function toProp(source: Matcher | Prop): Prop {
   return isProp(source) ? source : compileMatcher(source)
 }

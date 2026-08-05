@@ -19,9 +19,7 @@ pnpm install
 pnpm run ci        # dependency-rule check, typecheck, tests, build
 ```
 
-`pnpm run check:deps` enforces the package dependency law in DESIGN §3: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra`, z3 to `packages/analyze`, React Flow and Tailwind to `apps/viewer`, and `analyze` is reachable only by dynamic import.
-
-`DESIGN.md` is the source of truth for architecture and semantics; `ROADMAP.md` is the build order.
+`pnpm run check:deps` enforces the package dependency law: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra`, z3 to `packages/analyze`, React Flow and Tailwind to `apps/viewer`, and `analyze` is reachable only by dynamic import.
 
 ## License
 

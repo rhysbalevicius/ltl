@@ -58,7 +58,7 @@ function clone<T>(value: T): T {
   return value
 }
 
-describe('peek is side-effect free by construction (DESIGN §8)', () => {
+describe('peek is side-effect free by construction', () => {
   it('changes nothing observable, however many times it is called', () => {
     fc.assert(
       fc.property(arbTrace, arbEvent(999), (events, candidate) => {
@@ -96,7 +96,7 @@ describe('peek is side-effect free by construction (DESIGN §8)', () => {
   })
 })
 
-describe('step after peek equals step (DESIGN §8)', () => {
+describe('step after peek equals step', () => {
   it('agrees on both the verdicts and the resulting state', () => {
     fc.assert(
       fc.property(arbTrace, arbEvent(999), (events, candidate) => {

@@ -131,7 +131,7 @@ describe('verdicts are telemetry, independent of enforcement policy', () => {
     )
   })
 
-  it('matches the DESIGN §14 verdict shape exactly', () => {
+  it('matches the published verdict shape exactly', () => {
     const [first] = checkTrace({ rules: [SEC_01] }, MISBEHAVING)
     expect(Object.keys(first as VerdictEvent).sort()).toEqual([
       'cause',

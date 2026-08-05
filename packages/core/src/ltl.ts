@@ -71,7 +71,7 @@ function one(outer: FormulaKind, input: FormulaInput, label = 'operand'): Formul
 }
 
 /**
- * Layer 1: the raw combinators that every other authoring layer compiles to (DESIGN §7).
+ * Layer 1: the raw combinators that every other authoring layer compiles to.
  *
  * Each constructor validates locally so a malformed property fails at its own call site rather than at `createMonitor`. Three
  * rules are enforced here: `eventually` needs an explicit `within`, `always` is root-only, and future operators may sit only

@@ -206,7 +206,7 @@ describe('end-of-run resolution', () => {
   })
 })
 
-describe('state size bound (DESIGN §8)', () => {
+describe('state size bound', () => {
   it('keeps slots at the subformula count and obligations at k+1 over a long run', () => {
     const within = 50
     const formula = LTL.always(LTL.eventually(b, { within }))
@@ -252,7 +252,7 @@ describe('program compilation', () => {
     expect(describeFormula(formula.operand)).toBe('G(toolCall(a) -> O toolCall(b))')
   })
 
-  it('renders the §7 reference shape verbatim', () => {
+  it('renders the reference shape verbatim', () => {
     const formula = LTL.always(
       LTL.implies(P.custom('p', () => true), LTL.eventually(P.custom('q', () => true), { within: 20 })),
     )

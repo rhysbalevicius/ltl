@@ -20,7 +20,7 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Dependency rule (DESIGN §3)
+      - name: Dependency rule
         run: pnpm run check:deps
 
       - name: Typecheck

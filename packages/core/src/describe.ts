@@ -65,7 +65,7 @@ function render(formula: Formula, outer: number): string {
   }
 }
 
-/** Renders a formula in standard temporal-logic notation: `G`, `F<=k`, `X`, `Y`, `O`, `H`, `S`, with `!`, `&`, `|`, `->` (DESIGN §7). */
+/** Renders a formula in standard temporal-logic notation: `G`, `F<=k`, `X`, `Y`, `O`, `H`, `S`, with `!`, `&`, `|`, `->`. */
 export function describeFormula(formula: Formula): string {
   return render(formula, 0)
 }

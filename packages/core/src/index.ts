@@ -71,5 +71,5 @@ export type {
   VerdictStatus,
 } from './verdict'
 
-/** Stamped into every verdict artifact so consumers can detect format drift (DESIGN §14). */
+/** Stamped into every verdict artifact so consumers can detect format drift. */
 export const FORMAT_VERSION = 1

@@ -40,7 +40,7 @@ const isApproveResult: Prop = {
   predicate: (e) => e.kind === 'tool.result' && e.name === 'approve',
 }
 
-/** SEC-01 from DESIGN §4, written directly as AST so the shared types carry the reference rule unaided. */
+/** The reference approval rule, written directly as AST so the shared types carry it unaided. */
 const sec01Formula: Formula = {
   kind: 'always',
   operand: {

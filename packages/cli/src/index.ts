@@ -19,8 +19,8 @@ export type CliResult = {
 /**
  * Parses argv and dispatches a subcommand.
  *
- * Exit codes follow DESIGN §14: 0 clean, 1 violations, 2 usage or config error.
- * Subcommands register here as they land; `check` arrives at M5.2.
+ * Exit codes: 0 clean, 1 violations, 2 usage or config error.
+ * Subcommands register here as they land.
  */
 export function run(argv: readonly string[]): CliResult {
   const [command] = argv
