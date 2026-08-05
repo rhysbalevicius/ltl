@@ -46,7 +46,15 @@ export async function run(argv: readonly string[]): Promise<CliResult> {
   return { stdout: '', stderr: `ltl: unknown command '${command}'\n\n${USAGE}`, code: 2 }
 }
 
-export type { Artifacts, LoadedTrace, Matrix, RuleManifestEntry, StatusCounts, Summary } from './artifacts.js'
+export type {
+  Artifacts,
+  LoadedTrace,
+  Matrix,
+  RuleManifestEntry,
+  StatusCounts,
+  Summary,
+  TraceManifestEntry,
+} from './artifacts.js'
 export { buildArtifacts, outcomeOf, runIdOf, toJsonl } from './artifacts.js'
 export type { CheckOptions, CheckResult } from './check.js'
 export { check, parseCheckArgs } from './check.js'
