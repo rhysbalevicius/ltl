@@ -1,0 +1,27 @@
+{
+  "name": "@rhysbalevicius/ltl-examples",
+  "version": "0.1.0",
+  "description": "The demo: a treasury agent and workflow guarded by ltl, the recorded corpus they produce, and the staged script.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "demo": "tsx --conditions=ltl-source src/demo.ts",
+    "record": "tsx --conditions=ltl-source src/record.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rhysbalevicius/ltl-cli": "workspace:*",
+    "@rhysbalevicius/ltl-core": "workspace:*",
+    "@rhysbalevicius/ltl-mastra": "workspace:*"
+  },
+  "devDependencies": {
+    "@mastra/core": "^1.56.0",
+    "@types/node": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:",
+    "zod": "^4.4.3"
+  }
+}

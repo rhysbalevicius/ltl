@@ -8,6 +8,9 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 
 const CORE = '@rhysbalevicius/ltl-core'
 const ANALYZE = '@rhysbalevicius/ltl-analyze'
+const MASTRA_PKG = '@rhysbalevicius/ltl-mastra'
+const CLI = '@rhysbalevicius/ltl-cli'
+const SCHEMA = { label: 'schema', test: (p) => p === 'zod' }
 
 const BUILTINS = new Set(builtinModules)
 
@@ -51,13 +54,25 @@ const POLICY = {
     externalImports: null,
     dynamicImports: null,
   },
+  // The demo is the one other place Mastra belongs: it exists to show the adapter working against the real engine.
+  examples: {
+    runtime: [CORE, MASTRA_PKG, CLI],
+    externalImports: [CORE, MASTRA_PKG, CLI, MASTRA, SCHEMA],
+    dynamicImports: [],
+  },
 }
 
-/** Cross-package confinement: each family may only appear inside its owning unit. */
+/**
+ * Cross-package confinement: each family may only appear inside the units that own it.
+ *
+ * The rule protects the published packages, not the repository — a demo that shows the Mastra adapter working has to import
+ * Mastra, and a viewer built on React Flow has to import it. What must never happen is either one reaching into a package
+ * that promises not to.
+ */
 const CONFINED = [
-  { family: MASTRA, owner: 'packages/mastra' },
-  { family: SOLVER, owner: 'packages/analyze' },
-  { family: VIEWER, owner: 'apps/viewer' },
+  { family: MASTRA, owners: ['packages/mastra', 'examples'] },
+  { family: SOLVER, owners: ['packages/analyze'] },
+  { family: VIEWER, owners: ['apps/viewer'] },
 ]
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
@@ -169,9 +184,9 @@ for (const [unit, policy] of Object.entries(POLICY)) {
         continue
       }
 
-      for (const { family, owner } of CONFINED) {
-        if (family.test(pkg) && unit !== owner) {
-          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner}`)
+      for (const { family, owners } of CONFINED) {
+        if (family.test(pkg) && !owners.includes(unit)) {
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owners.join(' and ')}`)
         }
       }
 
@@ -194,9 +209,9 @@ for (const [unit, policy] of Object.entries(POLICY)) {
         continue
       }
 
-      for (const { family, owner } of CONFINED) {
-        if (family.test(pkg) && unit !== owner) {
-          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner}`)
+      for (const { family, owners } of CONFINED) {
+        if (family.test(pkg) && !owners.includes(unit)) {
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owners.join(' and ')}`)
         }
       }
 
