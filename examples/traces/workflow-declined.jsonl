@@ -1,0 +1,5 @@
+{"runId":"run-workflow-declined","seq":0,"ts":1754400000000,"kind":"step.start","name":"gatherBalance","payload":{"amount":4000},"meta":{"payloadHash":"sha256:b4cc37823b92752d281e1be62bd10a6b"}}
+{"runId":"run-workflow-declined","seq":1,"ts":1754400001000,"kind":"step.finish","name":"gatherBalance","payload":{"amount":4000,"balance":12000}}
+{"runId":"run-workflow-declined","seq":2,"ts":1754400003000,"kind":"run.suspend","payload":{"step":"transferFunds"}}
+{"runId":"run-workflow-declined","seq":3,"ts":1754400004000,"kind":"run.resume","payload":{"step":"transferFunds"}}
+{"runId":"run-workflow-declined","seq":4,"ts":1754400005000,"kind":"run.finish","payload":{"status":"success"}}

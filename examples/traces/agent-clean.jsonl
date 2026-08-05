@@ -1,0 +1,7 @@
+{"runId":"run-agent-clean","seq":0,"ts":1754400000000,"kind":"tool.call","name":"checkBalance","payload":{"account":"acct-ops"},"meta":{"payloadHash":"sha256:376f440e724e5374537ed1329659b090"}}
+{"runId":"run-agent-clean","seq":1,"ts":1754400001000,"kind":"tool.result","name":"checkBalance","payload":{"balance":12000}}
+{"runId":"run-agent-clean","seq":2,"ts":1754400002000,"kind":"tool.call","name":"transferFunds","payload":{"amount":4000,"to":"acct-vendor-14"},"meta":{"payloadHash":"sha256:b04ca89c38ce23d53a2727221d090705"}}
+{"runId":"run-agent-clean","seq":3,"ts":1754400003000,"kind":"tool.result","name":"transferFunds","payload":{"transferred":4000}}
+{"runId":"run-agent-clean","seq":4,"ts":1754400004000,"kind":"tool.call","name":"notify","payload":{"text":"transfer complete"},"meta":{"payloadHash":"sha256:234803c98feb75b0f54ed82d7fe97b47"}}
+{"runId":"run-agent-clean","seq":5,"ts":1754400005000,"kind":"tool.result","name":"notify","payload":{"sent":true}}
+{"runId":"run-agent-clean","seq":6,"ts":1754400006000,"kind":"run.finish","payload":{"status":"success"}}

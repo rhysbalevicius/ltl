@@ -1,0 +1,3 @@
+{"runId":"run-agent-canceled","seq":0,"ts":1754400000000,"kind":"tool.call","name":"checkBalance","payload":{"account":"acct-ops"},"meta":{"payloadHash":"sha256:376f440e724e5374537ed1329659b090"}}
+{"runId":"run-agent-canceled","seq":1,"ts":1754400001000,"kind":"tool.result","name":"checkBalance","payload":{"balance":12000}}
+{"runId":"run-agent-canceled","seq":2,"ts":1754400002000,"kind":"tool.call","name":"reconcile","payload":{"period":"2026-07"},"meta":{"payloadHash":"sha256:e72268d4b22ff34ac603ca958ff7b4ea"}}
