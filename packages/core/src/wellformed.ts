@@ -1,6 +1,7 @@
 import type { ValidationIssue, ValidationReport, ValidationWarning } from './errors'
 import type { Formula, FormulaKind } from './formula'
 import { validateMatcher } from './matcher'
+import type { Rule } from './rule'
 
 export const FORMULA_KINDS: readonly FormulaKind[] = [
   'atom',
@@ -196,4 +197,42 @@ export function validateFormula(value: unknown, path = 'formula', isRoot = true)
   }
 
   return { issues, warnings }
+}
+
+/**
+ * Whole-rule-set validation: rule metadata, formula structure, and matcher shape in one pass.
+ *
+ * Issues reject the rule set outright; warnings are lints that must never block construction or fail a build.
+ */
+export function validateRules(rules: readonly Rule[], path = 'rules'): ValidationReport {
+  const issues: ValidationIssue[] = []
+  const warnings: ValidationWarning[] = []
+  const seen = new Set<string>()
+
+  rules.forEach((rule, index) => {
+    const rulePath = `${path}[${index}]`
+
+    if (typeof rule.id !== 'string' || rule.id === '') {
+      issues.push({ path: `${rulePath}.id`, message: 'every rule needs a stable, non-empty id' })
+    } else if (seen.has(rule.id)) {
+      issues.push({ path: `${rulePath}.id`, message: `duplicate rule id '${rule.id}'` })
+    } else {
+      seen.add(rule.id)
+    }
+
+    if (typeof rule.description !== 'string' || rule.description === '') {
+      issues.push({ path: `${rulePath}.description`, message: 'every rule needs a human description' })
+    }
+
+    const report = validateFormula(rule.formula, `${rulePath}.formula`)
+    issues.push(...report.issues)
+    warnings.push(...report.warnings)
+  })
+
+  return { issues, warnings }
+}
+
+/** Lints a rule set without constructing anything, for surfaces that report warnings but must not fail on them. */
+export function lintRules(rules: readonly Rule[]): readonly ValidationWarning[] {
+  return validateRules(rules).warnings
 }

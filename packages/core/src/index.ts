@@ -57,9 +57,11 @@ export {
   FORMULA_KINDS,
   FUTURE_KINDS,
   isPastDefinite,
+  lintRules,
   PAST_KINDS,
   subformulas,
   validateFormula,
+  validateRules,
 } from './wellformed'
 export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns'
 export { DEFAULT_WITHIN, Patterns } from './patterns'

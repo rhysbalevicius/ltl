@@ -1,11 +1,11 @@
 import type { AutomatonState, Program, RunOutcome } from './automaton'
 import { compileFormula, initialState, resolveAutomaton, stepAutomaton } from './automaton'
-import type { ValidationIssue, ValidationWarning } from './errors'
+import type { ValidationWarning } from './errors'
 import { ValidationError } from './errors'
 import type { TraceEvent } from './event'
 import type { Rule } from './rule'
 import type { Action, Leaning, VerdictEvent, VerdictStatus } from './verdict'
-import { validateFormula } from './wellformed'
+import { validateRules } from './wellformed'
 
 export type MonitorSpec = {
   rules: readonly Rule[]
@@ -57,37 +57,16 @@ function modeFor(rule: Rule, spec: MonitorSpec): Action {
   return spec.onViolation ?? 'observe'
 }
 
-function compileRules(spec: MonitorSpec): { compiled: CompiledRule[]; warnings: ValidationWarning[] } {
-  const issues: ValidationIssue[] = []
-  const warnings: ValidationWarning[] = []
-  const seen = new Set<string>()
-  const compiled: CompiledRule[] = []
-
-  spec.rules.forEach((rule, index) => {
-    const path = `rules[${index}]`
-
-    if (typeof rule.id !== 'string' || rule.id === '') {
-      issues.push({ path: `${path}.id`, message: 'every rule needs a stable, non-empty id' })
-    } else if (seen.has(rule.id)) {
-      issues.push({ path: `${path}.id`, message: `duplicate rule id '${rule.id}'` })
-    } else {
-      seen.add(rule.id)
-    }
-
-    if (typeof rule.description !== 'string' || rule.description === '') {
-      issues.push({ path: `${path}.description`, message: 'every rule needs a human description' })
-    }
-
-    const report = validateFormula(rule.formula, `${path}.formula`)
-    issues.push(...report.issues)
-    warnings.push(...report.warnings)
-
-    if (report.issues.length === 0) {
-      compiled.push({ rule, program: compileFormula(rule.formula), mode: modeFor(rule, spec) })
-    }
-  })
-
+function compileRules(spec: MonitorSpec): { compiled: CompiledRule[]; warnings: readonly ValidationWarning[] } {
+  const { issues, warnings } = validateRules(spec.rules)
   if (issues.length > 0) throw new ValidationError('monitor spec', issues)
+
+  const compiled = spec.rules.map((rule) => ({
+    rule,
+    program: compileFormula(rule.formula),
+    mode: modeFor(rule, spec),
+  }))
+
   return { compiled, warnings }
 }
 
