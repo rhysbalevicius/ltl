@@ -1,0 +1,62 @@
+[
+  {
+    "type": "step",
+    "step": {
+      "id": "gather"
+    }
+  },
+  {
+    "type": "parallel",
+    "steps": [
+      {
+        "type": "step",
+        "step": {
+          "id": "left"
+        }
+      },
+      {
+        "type": "step",
+        "step": {
+          "id": "right"
+        }
+      }
+    ]
+  },
+  {
+    "type": "conditional",
+    "steps": [
+      {
+        "type": "step",
+        "step": {
+          "id": "approve"
+        }
+      },
+      {
+        "type": "step",
+        "step": {
+          "id": "reject"
+        }
+      }
+    ]
+  },
+  {
+    "type": "loop",
+    "step": {
+      "type": "step",
+      "step": {
+        "id": "retry"
+      }
+    },
+    "loopType": "dowhile"
+  },
+  {
+    "type": "mapping",
+    "id": "mapping_normalise"
+  },
+  {
+    "type": "step",
+    "step": {
+      "id": "settle"
+    }
+  }
+]

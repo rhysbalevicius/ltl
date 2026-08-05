@@ -45,7 +45,8 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
-    "@rhysbalevicius/ltl-core": "workspace:*"
+    "@rhysbalevicius/ltl-core": "workspace:*",
+    "z3-solver": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

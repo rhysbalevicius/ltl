@@ -44,10 +44,12 @@ const POLICY = {
     externalImports: [CORE],
     dynamicImports: [ANALYZE],
   },
+  // The solver is a dependency of this package and of nothing else, and it may only be reached by dynamic import: it is
+  // never on the runtime path, and a project that only guards runs should not pay for a megabyte of wasm it will not call.
   'packages/analyze': {
-    runtime: [CORE],
-    externalImports: [CORE, SOLVER],
-    dynamicImports: [],
+    runtime: [CORE, SOLVER],
+    externalImports: [CORE],
+    dynamicImports: [SOLVER],
   },
   'apps/viewer': {
     runtime: null,
