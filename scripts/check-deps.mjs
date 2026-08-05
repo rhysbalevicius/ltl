@@ -1,0 +1,197 @@
+import { builtinModules } from 'node:module'
+import { readdirSync, readFileSync, existsSync } from 'node:fs'
+import { dirname, join, relative, resolve } from 'node:path'
+import process from 'node:process'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+const CORE = '@rhysbalevicius/ltl-core'
+const ANALYZE = '@rhysbalevicius/ltl-analyze'
+
+const BUILTINS = new Set(builtinModules)
+
+const MASTRA = { label: 'Mastra', test: (p) => p === 'mastra' || p.startsWith('@mastra/') }
+const SOLVER = { label: 'z3', test: (p) => p === 'z3-solver' || p === 'z3' }
+const VIEWER = {
+  label: 'viewer-only UI',
+  test: (p) =>
+    p === 'react' ||
+    p === 'react-dom' ||
+    p === 'reactflow' ||
+    p.startsWith('@xyflow/') ||
+    p === 'tailwindcss' ||
+    p.startsWith('@tailwindcss/'),
+}
+
+/** Per-unit policy for DESIGN §3. `runtime` lists the only permitted entries in `dependencies`. */
+const POLICY = {
+  'packages/core': {
+    runtime: [],
+    externalImports: [],
+    dynamicImports: [],
+  },
+  'packages/mastra': {
+    runtime: [CORE],
+    externalImports: [CORE, MASTRA],
+    dynamicImports: [],
+  },
+  'packages/cli': {
+    runtime: [CORE],
+    externalImports: [CORE],
+    dynamicImports: [ANALYZE],
+  },
+  'packages/analyze': {
+    runtime: [CORE],
+    externalImports: [CORE, SOLVER],
+    dynamicImports: [],
+  },
+  'apps/viewer': {
+    runtime: null,
+    externalImports: null,
+    dynamicImports: null,
+  },
+}
+
+/** Cross-package confinement: each family may only appear inside its owning unit. */
+const CONFINED = [
+  { family: MASTRA, owner: 'packages/mastra' },
+  { family: SOLVER, owner: 'packages/analyze' },
+  { family: VIEWER, owner: 'apps/viewer' },
+]
+
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']
+const SKIP_DIRECTORIES = new Set(['node_modules', 'dist', 'coverage', '.git', '.vite'])
+
+const errors = []
+
+function fail(unit, file, message) {
+  errors.push(`${unit}${file === null ? '' : ` (${relative(ROOT, file)})`}: ${message}`)
+}
+
+function walk(dir) {
+  if (!existsSync(dir)) return []
+  const found = []
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (SKIP_DIRECTORIES.has(entry.name)) continue
+      found.push(...walk(join(dir, entry.name)))
+    } else if (SOURCE_EXTENSIONS.some((ext) => entry.name.endsWith(ext))) {
+      found.push(join(dir, entry.name))
+    }
+  }
+  return found
+}
+
+function stripComments(source) {
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1')
+}
+
+/** Extracts import specifiers, separating static bindings from `import()` / `require()` call sites. */
+function readSpecifiers(source) {
+  const text = stripComments(source)
+  const statics = new Set()
+  const dynamics = new Set()
+
+  for (const match of text.matchAll(/\bfrom\s*['"]([^'"]+)['"]/g)) statics.add(match[1])
+  for (const match of text.matchAll(/\bimport\s+['"]([^'"]+)['"]/g)) statics.add(match[1])
+  for (const match of text.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) dynamics.add(match[1])
+  for (const match of text.matchAll(/\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) dynamics.add(match[1])
+
+  for (const specifier of dynamics) statics.delete(specifier)
+  return { statics: [...statics], dynamics: [...dynamics] }
+}
+
+/** Reduces an import specifier to the package it resolves to, or null for relative and absolute paths. */
+function packageOf(specifier) {
+  if (specifier.startsWith('.') || specifier.startsWith('/')) return null
+  if (specifier.startsWith('node:')) return 'node:builtin'
+  if (BUILTINS.has(specifier.split('/')[0])) return 'node:builtin'
+  const segments = specifier.split('/')
+  return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]
+}
+
+function permits(allowed, pkg) {
+  return allowed.some((entry) => (typeof entry === 'string' ? entry === pkg : entry.test(pkg)))
+}
+
+for (const [unit, policy] of Object.entries(POLICY)) {
+  const unitDir = join(ROOT, unit)
+  const manifest = JSON.parse(readFileSync(join(unitDir, 'package.json'), 'utf8'))
+
+  if (policy.runtime !== null) {
+    for (const kind of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+      for (const name of Object.keys(manifest[kind] ?? {})) {
+        if (!permits(policy.runtime, name)) {
+          fail(unit, null, `${kind} may not include '${name}' (DESIGN §3)`)
+        }
+      }
+    }
+  }
+
+  for (const kind of ['dependencies', 'peerDependencies', 'optionalDependencies']) {
+    if (Object.hasOwn(manifest[kind] ?? {}, ANALYZE)) {
+      fail(unit, null, `${kind} may not include '${ANALYZE}' — the CLI reaches it by dynamic import only (DESIGN §3)`)
+    }
+  }
+
+  const sourceFiles = walk(join(unitDir, 'src'))
+  const allFiles = [...sourceFiles, ...walk(join(unitDir, 'test'))]
+
+  for (const file of allFiles) {
+    const { statics, dynamics } = readSpecifiers(readFileSync(file, 'utf8'))
+    const isSource = sourceFiles.includes(file)
+
+    for (const specifier of statics) {
+      const pkg = packageOf(specifier)
+      if (pkg === null) continue
+
+      if (pkg === ANALYZE) {
+        fail(unit, file, `'${ANALYZE}' must never be imported statically (DESIGN §3)`)
+        continue
+      }
+
+      for (const { family, owner } of CONFINED) {
+        if (family.test(pkg) && unit !== owner) {
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner} (DESIGN §3)`)
+        }
+      }
+
+      if (!isSource || policy.externalImports === null) continue
+      if (pkg === 'node:builtin') {
+        if (unit === 'packages/core') {
+          fail(unit, file, `core carries zero runtime dependencies and may not import '${specifier}' (DESIGN §3)`)
+        }
+        continue
+      }
+      if (!permits(policy.externalImports, pkg)) {
+        fail(unit, file, `import of '${specifier}' is not permitted here (DESIGN §3)`)
+      }
+    }
+
+    for (const specifier of dynamics) {
+      const pkg = packageOf(specifier)
+      if (pkg === null || pkg === 'node:builtin') continue
+
+      for (const { family, owner } of CONFINED) {
+        if (family.test(pkg) && unit !== owner) {
+          fail(unit, file, `${family.label} import '${specifier}' is confined to ${owner} (DESIGN §3)`)
+        }
+      }
+
+      if (!isSource || policy.externalImports === null) continue
+      if (!permits([...policy.externalImports, ...policy.dynamicImports], pkg)) {
+        fail(unit, file, `dynamic import of '${specifier}' is not permitted here (DESIGN §3)`)
+      }
+    }
+  }
+}
+
+if (errors.length > 0) {
+  console.error('Dependency-rule violations (DESIGN §3):\n')
+  for (const error of errors) console.error(`  ✗ ${error}`)
+  console.error(`\n${errors.length} violation${errors.length === 1 ? '' : 's'}.`)
+  process.exit(1)
+}
+
+console.log('Dependency rule (DESIGN §3): clean.')
