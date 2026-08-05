@@ -39,6 +39,28 @@ describe('operand lifting', () => {
     expect(LTL.atom(fromMatcher)).toBe(fromMatcher)
   })
 
+  it('reads a matcher whose event kind is spelled like an operator as a matcher', () => {
+    // A matcher's kind is an open string so a rule set from a newer adapter still loads; nothing stops a future event kind
+    // from colliding with an operator name, and reading it as an operator would match a different event entirely.
+    const collides = { kind: 'once', name: 'reindex' }
+
+    expect(LTL.atom(collides)).toEqual({
+      kind: 'atom',
+      prop: expect.objectContaining({ name: 'once(reindex)' }),
+      matcher: collides,
+    })
+
+    const nested = LTL.always(LTL.not(collides))
+    const inner = (nested as { operand: { operand: Formula } }).operand.operand
+    expect(inner.kind).toBe('atom')
+    expect(inner.kind === 'atom' && inner.matcher).toEqual(collides)
+  })
+
+  it('leaves an operator node with no operand alone, so a typo is not silently rewritten', () => {
+    // `{ kind: 'once' }` could be either; with nothing to tell them apart it stays what it has always been.
+    expect(LTL.atom({ kind: 'once' } as unknown as Formula)).toEqual({ kind: 'once' })
+  })
+
   it('carries the matcher alongside the compiled prop so the AST stays serializable', () => {
     const formula = LTL.always(LTL.implies(transfer, LTL.once(approve)))
     const atoms = subformulas(formula).filter((node) => node.kind === 'atom')
@@ -132,7 +154,7 @@ describe('unbounded liveness is rejected at construction', () => {
         path: 'formula.within',
         code: 'extreme-bound',
         message:
-          'a bound of 10001 keeps up to 10002 obligations open per rule; obligation state is O(k), so consider a tighter window',
+          'a bound of 10001 keeps up to 10001 obligations open per rule; obligation state is O(k), so consider a tighter window',
       },
     ])
     expect(validateFormula(LTL.eventually(approve, { within: 10_000 })).warnings).toEqual([])

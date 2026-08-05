@@ -102,7 +102,11 @@ export const formulaSchema = {
               type: 'string',
               description: 'Regular-expression source. That it compiles is checked when the rule is parsed.',
             },
-            flags: { type: 'string', pattern: '^[dgimsuvy]*$' },
+            flags: {
+              type: 'string',
+              pattern: '^[dimsuv]*$',
+              description: "Regular-expression flags. `g` and `y` are excluded: they make a pattern stateful between tests.",
+            },
           },
           required: ['op', 'pattern'],
           additionalProperties: false,

@@ -244,3 +244,38 @@ describe('authoring forms', () => {
     expect(fromCustom.predicate(big)).toBe(true)
   })
 })
+
+describe('field matchers that would misbehave at runtime', () => {
+  it('rejects the stateful regular-expression flags, which alternate on identical events', () => {
+    const stateful = { kind: 'tool.call', payload: { url: { op: 'matches', pattern: '^https:', flags: 'g' } } }
+    const report = validateMatcher(stateful)
+    expect(report.issues[0]?.path).toBe('matcher.payload.url.flags')
+    expect(report.issues[0]?.message).toContain('stateful')
+    expect(validateMatcher({ ...stateful, payload: { url: { op: 'matches', pattern: '^https:', flags: 'y' } } }).issues)
+      .toHaveLength(1)
+    expect(validateMatcher({ ...stateful, payload: { url: { op: 'matches', pattern: '^https:', flags: 'i' } } }).issues)
+      .toEqual([])
+  })
+
+  it('gives the same answer however many times it is asked', () => {
+    const predicate = compileMatcher(P.toolCall('t', { url: P.matches('^https:', 'i') })).predicate
+    const request = event({ kind: 'tool.call', name: 't', payload: { url: 'https://a.example' } })
+    expect([predicate(request), predicate(request), predicate(request), predicate(request)]).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ])
+  })
+
+  it('keeps a payload field named __proto__ as a real constraint', () => {
+    // Built through JSON, which is how such a key actually arrives; an object literal would set the prototype instead.
+    const matcher = parseMatcher(JSON.parse('{"kind":"tool.call","payload":{"__proto__":{"op":"exists"}}}'))
+    expect(Object.keys(matcher.payload ?? {})).toEqual(['__proto__'])
+
+    const prop = compileMatcher(matcher)
+    expect(prop.name).toBe('toolCall(__proto__ exists)')
+    expect(prop.predicate(event({ kind: 'tool.call', name: 'x', payload: { safe: 1 } }))).toBe(false)
+    expect(prop.predicate(event({ kind: 'tool.call', name: 'x', payload: JSON.parse('{"__proto__": 1}') }))).toBe(true)
+  })
+})

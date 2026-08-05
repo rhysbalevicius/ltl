@@ -171,6 +171,12 @@ function validateFieldMatcher(value: unknown, path: string, issues: ValidationIs
     }
     if (flags !== undefined && typeof flags !== 'string') {
       issues.push({ path: `${path}.flags`, message: 'expected a string of regular-expression flags' })
+    } else if (typeof flags === 'string' && /[gy]/.test(flags)) {
+      issues.push({
+        path: `${path}.flags`,
+        message:
+          "the 'g' and 'y' flags make a pattern stateful between tests, so the same event would match and then not match; drop them",
+      })
     }
     if (typeof pattern === 'string') {
       try {
@@ -247,9 +253,15 @@ export function parseMatcher(value: unknown): Matcher {
   const matcher: Matcher = { kind: source.kind }
   if (source.name !== undefined) matcher.name = source.name
   if (source.payload !== undefined) {
-    const payload: Record<string, FieldMatcher> = {}
+    // A null prototype, so a field literally named `__proto__` becomes an own key rather than vanishing into the setter.
+    const payload = Object.create(null) as Record<string, FieldMatcher>
     for (const [field, fieldMatcher] of Object.entries(source.payload)) {
-      payload[field] = normalizeFieldMatcher(fieldMatcher)
+      Object.defineProperty(payload, field, {
+        value: normalizeFieldMatcher(fieldMatcher),
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      })
     }
     matcher.payload = payload
   }

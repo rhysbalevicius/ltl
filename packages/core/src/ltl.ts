@@ -38,8 +38,30 @@ function reject(path: string, message: string): never {
   throw new ValidationError('formula', [{ path, message }])
 }
 
+const FORMULA_SHAPE: readonly string[] = [
+  'prop',
+  'matcher',
+  'operand',
+  'operands',
+  'antecedent',
+  'consequent',
+  'left',
+  'right',
+]
+
+/**
+ * Tells an operator node from a matcher.
+ *
+ * A matcher's `kind` is an open string so a rule set written against a newer adapter still loads, which means an event kind
+ * could one day be spelled like an operator. Shape settles it: an operator node carries an operand and a matcher never does,
+ * and a matcher is the only one of the two with a `name` or a `payload`. A node that is neither is read as an operator, so a
+ * misspelt formula still fails with the operator error it deserves rather than silently matching nothing.
+ */
 function isFormula(value: FormulaInput): value is Formula {
-  return (FORMULA_KINDS as readonly string[]).includes((value as Formula).kind)
+  if (!(FORMULA_KINDS as readonly string[]).includes((value as Formula).kind)) return false
+  const record = value as unknown as Record<string, unknown>
+  if (FORMULA_SHAPE.some((key) => key in record)) return true
+  return !('name' in record || 'payload' in record)
 }
 
 /** Lifts a matcher or proposition into an atom, leaving formulas untouched. */
