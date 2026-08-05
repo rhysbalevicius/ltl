@@ -35,6 +35,16 @@ export type {
   Prev,
   Since,
 } from './formula'
+export type { AutomatonState, AutomatonVerdict, Program, RunOutcome, StepOutcome } from './automaton'
+export {
+  compileFormula,
+  evaluatePast,
+  initialState,
+  inspectAutomaton,
+  resolveAutomaton,
+  stepAutomaton,
+} from './automaton'
+export { describeFormula } from './describe'
 export type { EventuallyOptions, FormulaInput } from './ltl'
 export { LTL } from './ltl'
 export {
