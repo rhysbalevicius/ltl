@@ -1,6 +1,6 @@
-import type { TraceEvent, TraceEventKind } from './event'
-import type { FieldMatcher, JsonValue, Matcher } from './matcher'
-import type { Prop } from './proposition'
+import type { TraceEvent, TraceEventKind } from './event.js'
+import type { FieldMatcher, JsonValue, Matcher } from './matcher.js'
+import type { Prop } from './proposition.js'
 
 export type PayloadMatchers = { readonly [field: string]: FieldMatcher }
 

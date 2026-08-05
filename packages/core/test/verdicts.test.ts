@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkTrace, createMonitor, LTL, P } from '../src/index'
-import type { MonitorSpec, Rule, TraceEvent, VerdictEvent } from '../src/index'
+import { checkTrace, createMonitor, LTL, P } from '../src/index.js'
+import type { MonitorSpec, Rule, TraceEvent, VerdictEvent } from '../src/index.js'
 
 const SEC_01: Rule = {
   id: 'SEC-01',

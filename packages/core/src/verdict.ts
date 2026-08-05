@@ -1,4 +1,4 @@
-import type { TraceEvent } from './event'
+import type { TraceEvent } from './event.js'
 
 /**
  * The public verdict lattice. This is the single definition site — nothing else may restate these values.

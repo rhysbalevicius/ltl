@@ -1,10 +1,10 @@
-import { describeFormula } from './describe'
-import { ValidationError } from './errors'
-import type { TraceEvent } from './event'
-import type { Formula } from './formula'
-import type { Prop } from './proposition'
-import type { Leaning, VerdictStatus } from './verdict'
-import { isPastDefinite } from './wellformed'
+import { describeFormula } from './describe.js'
+import { ValidationError } from './errors.js'
+import type { TraceEvent } from './event.js'
+import type { Formula } from './formula.js'
+import type { Prop } from './proposition.js'
+import type { Leaning, VerdictStatus } from './verdict.js'
+import { isPastDefinite } from './wellformed.js'
 
 export type RunOutcome = 'completed' | 'canceled' | 'errored'
 

@@ -1,5 +1,5 @@
-import type { Matcher } from './matcher'
-import type { Prop } from './proposition'
+import type { Matcher } from './matcher.js'
+import type { Prop } from './proposition.js'
 
 /** `matcher` is present whenever the atom came from the serializable front door; `P.custom` atoms carry only the compiled prop. */
 export type Atom = { kind: 'atom'; prop: Prop; matcher?: Matcher }

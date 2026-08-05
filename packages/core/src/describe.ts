@@ -1,4 +1,4 @@
-import type { Formula, FormulaKind } from './formula'
+import type { Formula, FormulaKind } from './formula.js'
 
 const PRECEDENCE = {
   atom: 5,

@@ -8,4 +8,6 @@ export default defineConfig({
   sourcemap: true,
   treeshake: true,
   clean: true,
+  // The binary carries the engine rather than resolving it, so `ltl` runs from a checkout as readily as from an install.
+  noExternal: ['@rhysbalevicius/ltl-core'],
 })

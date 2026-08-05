@@ -1,10 +1,10 @@
 import type { Monitor, TraceEvent } from '@rhysbalevicius/ltl-core'
-import type { GuardDecision } from './guard-tools'
-import type { Policy, Violation, ViolationSummary } from './policy'
-import { decide, summarize, violationMessage, violationsOf, ViolationError } from './policy'
-import { widenSchema } from './schema'
-import type { TraceSource } from './trace'
-import { createTraceSource } from './trace'
+import type { GuardDecision } from './guard-tools.js'
+import type { Policy, Violation, ViolationSummary } from './policy.js'
+import { decide, summarize, violationMessage, violationsOf, ViolationError } from './policy.js'
+import { widenSchema } from './schema.js'
+import type { TraceSource } from './trace.js'
+import { createTraceSource } from './trace.js'
 
 /** The key the guard adds to a step's suspend and resume payloads. Chosen to be unmistakable in a stored snapshot. */
 export const VIOLATION_KEY = '__violation'

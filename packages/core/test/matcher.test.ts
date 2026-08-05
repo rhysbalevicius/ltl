@@ -8,8 +8,8 @@ import {
   toProp,
   validateMatcher,
   ValidationError,
-} from '../src/index'
-import type { Matcher, TraceEvent } from '../src/index'
+} from '../src/index.js'
+import type { Matcher, TraceEvent } from '../src/index.js'
 
 function event(partial: Partial<TraceEvent> & Pick<TraceEvent, 'kind'>): TraceEvent {
   return { runId: 'run-1', seq: 0, ts: 0, ...partial }

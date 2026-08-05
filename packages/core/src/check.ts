@@ -1,6 +1,6 @@
-import type { AutomatonVerdict, RunOutcome } from './automaton'
-import type { TraceEvent } from './event'
-import type { Action } from './verdict'
+import type { AutomatonVerdict, RunOutcome } from './automaton.js'
+import type { TraceEvent } from './event.js'
+import type { Action } from './verdict.js'
 
 /**
  * A built-in property that counts or compares across events, which the propositional layer cannot express.

@@ -1,6 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import manifest from '../package.json'
-import { FORMAT_VERSION } from '../src/index'
+import { FORMAT_VERSION } from '../src/index.js'
 import type {
   Action,
   Formula,
@@ -9,7 +9,7 @@ import type {
   TraceEvent,
   VerdictEvent,
   VerdictStatus,
-} from '../src/index'
+} from '../src/index.js'
 
 const approveResult: TraceEvent = {
   runId: 'run-1',

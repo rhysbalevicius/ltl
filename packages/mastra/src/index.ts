@@ -1,5 +1,5 @@
-export type { GuardableTool, GuardDecision, GuardToolsOptions } from './guard-tools'
-export { guardTools } from './guard-tools'
+export type { GuardableTool, GuardDecision, GuardToolsOptions } from './guard-tools.js'
+export { guardTools } from './guard-tools.js'
 export type {
   BlockedResult,
   GuardableStep,
@@ -8,13 +8,13 @@ export type {
   ViolationDetail,
   ViolationResumePayload,
   ViolationSuspendPayload,
-} from './guard-workflow'
-export { guardStep, guardWorkflow, VIOLATION_KEY } from './guard-workflow'
-export type { GuardedStepSource, ObserveRunOptions, RunObservation } from './observe'
-export { guardedStepIds, observeRun } from './observe'
-export type { JsonlRecorder, JsonlRecorderOptions } from './record'
-export { createJsonlRecorder, readJsonlTrace } from './record'
-export type { Policy, PolicyCtx, Violation, ViolationResult, ViolationSummary } from './policy'
+} from './guard-workflow.js'
+export { guardStep, guardWorkflow, VIOLATION_KEY } from './guard-workflow.js'
+export type { GuardedStepSource, ObserveRunOptions, RunObservation } from './observe.js'
+export { guardedStepIds, observeRun } from './observe.js'
+export type { JsonlRecorder, JsonlRecorderOptions } from './record.js'
+export { createJsonlRecorder, readJsonlTrace } from './record.js'
+export type { Policy, PolicyCtx, Violation, ViolationResult, ViolationSummary } from './policy.js'
 export {
   decide,
   policyFor,
@@ -23,7 +23,7 @@ export {
   violationResult,
   violationsOf,
   ViolationError,
-} from './policy'
-export type { TraceSource, TraceSourceOptions } from './trace'
-export { createTraceSource, payloadHash } from './trace'
-export { widenSchema } from './schema'
+} from './policy.js'
+export type { TraceSource, TraceSourceOptions } from './trace.js'
+export { createTraceSource, payloadHash } from './trace.js'
+export { widenSchema } from './schema.js'

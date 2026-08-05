@@ -14,25 +14,29 @@
   "bugs": {
     "url": "https://github.com/rhysbalevicius/ltl/issues"
   },
-  "keywords": ["ltl", "smt", "z3", "vacuity", "static-analysis", "runtime-verification"],
+  "keywords": [
+    "ltl",
+    "smt",
+    "z3",
+    "vacuity",
+    "static-analysis",
+    "runtime-verification"
+  ],
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "ltl-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "types": "./src/index.ts",
+  "types": "./dist/index.d.ts",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",
-    "access": "public",
-    "main": "./dist/index.js",
-    "module": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "import": "./dist/index.js"
-      }
-    }
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",
@@ -47,5 +51,6 @@
     "tsup": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "main": "./dist/index.js"
 }

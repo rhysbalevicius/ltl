@@ -5,8 +5,8 @@ import { createMonitor, LTL, P } from '@rhysbalevicius/ltl-core'
 import type { Monitor, Rule, TraceEvent } from '@rhysbalevicius/ltl-core'
 import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTraceSource, guardWorkflow, VIOLATION_KEY } from '../src/index'
-import type { GuardDecision } from '../src/index'
+import { createTraceSource, guardWorkflow, VIOLATION_KEY } from '../src/index.js'
+import type { GuardDecision } from '../src/index.js'
 
 const SEC_01: Rule = {
   id: 'SEC-01',

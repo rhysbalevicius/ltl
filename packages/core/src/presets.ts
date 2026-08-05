@@ -1,12 +1,12 @@
-import { describeFormula } from './describe'
-import type { Formula } from './formula'
-import type { FormulaInput } from './ltl'
-import { LTL } from './ltl'
-import { P } from './p'
-import type { Matcher } from './matcher'
-import { DEFAULT_WITHIN, Patterns } from './patterns'
-import type { Rule } from './rule'
-import type { Action } from './verdict'
+import { describeFormula } from './describe.js'
+import type { Formula } from './formula.js'
+import type { FormulaInput } from './ltl.js'
+import { LTL } from './ltl.js'
+import { P } from './p.js'
+import type { Matcher } from './matcher.js'
+import { DEFAULT_WITHIN, Patterns } from './patterns.js'
+import type { Rule } from './rule.js'
+import type { Action } from './verdict.js'
 
 /** A tool named by string, or any proposition form when the default event kind is not what you mean. */
 export type ToolRef = string | FormulaInput

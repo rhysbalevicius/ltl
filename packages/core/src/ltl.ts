@@ -1,4 +1,4 @@
-import { ValidationError } from './errors'
+import { ValidationError } from './errors.js'
 import type {
   Always,
   And,
@@ -14,10 +14,10 @@ import type {
   Or,
   Prev,
   Since,
-} from './formula'
-import type { Matcher } from './matcher'
-import { compileMatcher, isProp } from './matcher'
-import type { Prop } from './proposition'
+} from './formula.js'
+import type { Matcher } from './matcher.js'
+import { compileMatcher, isProp } from './matcher.js'
+import type { Prop } from './proposition.js'
 import {
   containsAlways,
   firstFutureKind,
@@ -27,7 +27,7 @@ import {
   PAST_KINDS,
   UNBOUNDED_LIVENESS_MESSAGE,
   futureOperatorMessage,
-} from './wellformed'
+} from './wellformed.js'
 
 /** Anything a combinator accepts in operand position: a formula, a serializable matcher, or a compiled proposition. */
 export type FormulaInput = Formula | Matcher | Prop

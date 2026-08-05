@@ -1,5 +1,5 @@
-import type { Formula } from './formula'
-import type { Action } from './verdict'
+import type { Formula } from './formula.js'
+import type { Action } from './verdict.js'
 
 /**
  * The single rule shape every authoring layer produces, so reports and the viewer stay uniform.

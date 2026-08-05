@@ -9,8 +9,8 @@ import {
   P,
   resolveAutomaton,
   stepAutomaton,
-} from '../src/index'
-import type { AutomatonState, AutomatonVerdict, Formula, Program, TraceEvent } from '../src/index'
+} from '../src/index.js'
+import type { AutomatonState, AutomatonVerdict, Formula, Program, TraceEvent } from '../src/index.js'
 
 const a = P.toolCall('a')
 const b = P.toolCall('b')

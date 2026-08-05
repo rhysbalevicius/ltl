@@ -1,0 +1,170 @@
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { createMonitor } from '@rhysbalevicius/ltl-core'
+import type { VerdictEvent } from '@rhysbalevicius/ltl-core'
+import { buildArtifacts, toJsonl } from './artifacts.js'
+import type { Artifacts } from './artifacts.js'
+import { ConfigError, loadSpec, loadTraces } from './load.js'
+import type { LoadedTraceFile } from './load.js'
+
+export type CheckOptions = {
+  traces: string[]
+  rules?: string
+  strict: boolean
+  out?: string
+  write: boolean
+}
+
+export type CheckResult = {
+  stdout: string
+  stderr: string
+  code: 0 | 1 | 2
+}
+
+export function parseCheckArgs(argv: readonly string[]): CheckOptions {
+  const options: CheckOptions = { traces: [], strict: false, write: true }
+
+  for (let index = 0; index < argv.length; index += 1) {
+    const arg = argv[index] as string
+    if (arg === '--strict') options.strict = true
+    else if (arg === '--no-write') options.write = false
+    else if (arg === '--rules' || arg === '-r') {
+      const value = argv[index + 1]
+      if (value === undefined || value.startsWith('-')) throw new ConfigError('--rules needs a file path')
+      options.rules = value
+      index += 1
+    } else if (arg === '--out' || arg === '-o') {
+      const value = argv[index + 1]
+      if (value === undefined || value.startsWith('-')) throw new ConfigError('--out needs a directory path')
+      options.out = value
+      index += 1
+    } else if (arg.startsWith('-')) throw new ConfigError(`unknown option ${arg}`)
+    else options.traces.push(arg)
+  }
+
+  if (options.rules === undefined) throw new ConfigError('check needs --rules <file>')
+  if (options.traces.length === 0) throw new ConfigError('check needs at least one trace file or directory')
+  return options
+}
+
+/**
+ * One failure per rule per trace, preferring the verdict that names its cause.
+ *
+ * A stream carries both the transition into failure and the terminal verdict `finish` emits, and reporting both would make a
+ * reader think one property broke twice.
+ */
+function failing(verdicts: readonly VerdictEvent[], strict: boolean): VerdictEvent[] {
+  const worst = new Map<string, VerdictEvent>()
+  for (const verdict of verdicts) {
+    if (verdict.status !== 'violated' && !(strict && verdict.status === 'unresolved')) continue
+    const seen = worst.get(verdict.rule.id)
+    if (seen === undefined || (seen.cause === undefined && verdict.cause !== undefined)) {
+      worst.set(verdict.rule.id, verdict)
+    }
+  }
+  return [...worst.values()]
+}
+
+/** One line a reader can act on: which rule, in which trace, at which event, and which subterm failed. */
+function describeFailure(traceId: string, verdict: VerdictEvent): string {
+  const position = verdict.cause === undefined ? `seq ${verdict.seq}` : `seq ${verdict.cause.event.seq}`
+  const at =
+    verdict.cause === undefined
+      ? position
+      : `${position} (${verdict.cause.event.kind}${verdict.cause.event.name === undefined ? '' : ` ${verdict.cause.event.name}`})`
+  const because = verdict.cause === undefined ? '' : ` — ${verdict.cause.subformula}`
+  return `  ${traceId}  ${verdict.rule.id}  ${verdict.status}  at ${at}${because}`
+}
+
+function writeArtifacts(artifacts: Artifacts, traces: readonly LoadedTraceFile[], out: string | undefined): string[] {
+  const written: string[] = []
+  const byId = new Map(traces.map((trace) => [trace.id, trace]))
+
+  for (const [id, verdicts] of artifacts.verdicts) {
+    const source = byId.get(id)
+    const directory = out === undefined ? dirname(source?.path ?? '.') : resolve(out)
+    const target = join(directory, `${id}.verdicts.jsonl`)
+    mkdirSync(dirname(target), { recursive: true })
+    writeFileSync(target, toJsonl(verdicts))
+    written.push(target)
+  }
+
+  const summaryDir = out === undefined ? dirname(traces[0]?.path ?? '.') : resolve(out)
+  mkdirSync(summaryDir, { recursive: true })
+  const summaryPath = join(summaryDir, 'summary.json')
+  writeFileSync(summaryPath, `${JSON.stringify(artifacts.summary, null, 2)}\n`)
+  written.push(summaryPath)
+
+  return written
+}
+
+/**
+ * Checks recorded traces against a rule set and writes the artifacts.
+ *
+ * Lenient by default: an obligation a killed run left open surfaces in the summary but does not fail the build, because a
+ * canceled run is not evidence of a broken property. `--strict` promotes it. Lint warnings are printed and never affect the
+ * exit code — a warning is advice, not a failure.
+ */
+export async function check(argv: readonly string[]): Promise<CheckResult> {
+  let options: CheckOptions
+  try {
+    options = parseCheckArgs(argv)
+  } catch (error) {
+    return { stdout: '', stderr: `ltl check: ${(error as Error).message}\n`, code: 2 }
+  }
+
+  let spec
+  let traces: LoadedTraceFile[]
+  try {
+    spec = await loadSpec(options.rules as string)
+    traces = loadTraces(options.traces)
+  } catch (error) {
+    return { stdout: '', stderr: `ltl check: ${(error as Error).message}\n`, code: 2 }
+  }
+
+  if (traces.length === 0) {
+    return { stdout: '', stderr: 'ltl check: no trace files matched\n', code: 2 }
+  }
+
+  const lines: string[] = []
+  let warnings: readonly { path: string; message: string }[] = []
+  try {
+    warnings = createMonitor(spec).warnings
+  } catch (error) {
+    return { stdout: '', stderr: `ltl check: ${(error as Error).message}\n`, code: 2 }
+  }
+
+  const artifacts = buildArtifacts(spec, traces, {
+    verdictPath: (id) => `${id}.verdicts.jsonl`,
+  })
+
+  const failures: string[] = []
+  for (const [id, verdicts] of artifacts.verdicts) {
+    for (const verdict of failing(verdicts, options.strict)) failures.push(describeFailure(id, verdict))
+  }
+
+  const { counts } = artifacts.summary
+  lines.push(
+    `ltl check — ${traces.length} ${traces.length === 1 ? 'trace' : 'traces'}, ${artifacts.summary.rules.length} rules`,
+    '',
+  )
+
+  if (failures.length > 0) {
+    lines.push(...failures, '')
+  }
+
+  lines.push(
+    `  ${counts.satisfied} satisfied · ${counts.violated} violated · ${counts.pending} pending · ${counts.unresolved} unresolved${
+      options.strict ? '' : ' (unresolved does not fail; use --strict)'
+    }`,
+  )
+
+  if (options.write) {
+    const written = writeArtifacts(artifacts, traces, options.out)
+    lines.push(`  wrote ${written.length} ${written.length === 1 ? 'file' : 'files'}, including ${written.at(-1) ?? ''}`)
+  }
+
+  const stderr = warnings.map((warning) => `warning: ${warning.path}: ${warning.message}\n`).join('')
+
+  return { stdout: `${lines.join('\n')}\n`, stderr, code: failures.length > 0 ? 1 : 0 }
+}

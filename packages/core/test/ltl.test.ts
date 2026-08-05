@@ -7,8 +7,8 @@ import {
   subformulas,
   validateFormula,
   ValidationError,
-} from '../src/index'
-import type { Formula } from '../src/index'
+} from '../src/index.js'
+import type { Formula } from '../src/index.js'
 
 const transfer = P.toolCall('transferFunds')
 const approve = P.toolResult('approve')

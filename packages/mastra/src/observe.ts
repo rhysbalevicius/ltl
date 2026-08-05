@@ -1,6 +1,6 @@
 import type { Monitor, RunOutcome, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'
-import type { TraceSource } from './trace'
-import { createTraceSource } from './trace'
+import type { TraceSource } from './trace.js'
+import { createTraceSource } from './trace.js'
 
 /**
  * The observer reads run lifecycle through `watch`, which is the only way to attach before a run starts — `stream` starts it.

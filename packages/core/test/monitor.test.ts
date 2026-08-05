@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { Checks, createMonitor, LTL, P } from '../src/index'
-import type { MonitorSpec, Rule, TraceEvent, TraceEventKind } from '../src/index'
+import { Checks, createMonitor, LTL, P } from '../src/index.js'
+import type { MonitorSpec, Rule, TraceEvent, TraceEventKind } from '../src/index.js'
 
 const KINDS: readonly TraceEventKind[] = ['tool.call', 'tool.result', 'step.start', 'run.suspend']
 const NAMES = ['a', 'b', 'c'] as const

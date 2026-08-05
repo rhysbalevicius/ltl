@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { describeFormula, LTL, P, Patterns, Presets, renderFormula } from '../src/index'
-import type { Formula } from '../src/index'
+import { describeFormula, LTL, P, Patterns, Presets, renderFormula } from '../src/index.js'
+import type { Formula } from '../src/index.js'
 
 const a = P.toolCall('a')
 const b = P.toolResult('b')

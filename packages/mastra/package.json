@@ -27,21 +27,16 @@
     "dist"
   ],
   "exports": {
-    ".": "./src/index.ts"
+    ".": {
+      "ltl-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
   },
-  "types": "./src/index.ts",
+  "types": "./dist/index.d.ts",
   "publishConfig": {
     "registry": "https://npm.pkg.github.com",
-    "access": "public",
-    "main": "./dist/index.js",
-    "module": "./dist/index.js",
-    "types": "./dist/index.d.ts",
-    "exports": {
-      ".": {
-        "types": "./dist/index.d.ts",
-        "import": "./dist/index.js"
-      }
-    }
+    "access": "public"
   },
   "scripts": {
     "build": "tsup",
@@ -61,5 +56,6 @@
   },
   "peerDependencies": {
     "@mastra/core": ">=1.56.0"
-  }
+  },
+  "main": "./dist/index.js"
 }

@@ -9,8 +9,8 @@ import {
   Presets,
   validateRules,
   ValidationError,
-} from '../src/index'
-import type { Rule } from '../src/index'
+} from '../src/index.js'
+import type { Rule } from '../src/index.js'
 
 const answered = (within: number): Rule => ({
   id: 'OBS-01',

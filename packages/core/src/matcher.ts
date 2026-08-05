@@ -1,7 +1,7 @@
-import type { TraceEvent, TraceEventKind } from './event'
-import type { ValidationIssue, ValidationReport, ValidationWarning } from './errors'
-import { ValidationError } from './errors'
-import type { Prop } from './proposition'
+import type { TraceEvent, TraceEventKind } from './event.js'
+import type { ValidationIssue, ValidationReport, ValidationWarning } from './errors.js'
+import { ValidationError } from './errors.js'
+import type { Prop } from './proposition.js'
 
 export type JsonValue =
   | string

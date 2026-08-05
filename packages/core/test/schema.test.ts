@@ -11,8 +11,8 @@ import {
   Patterns,
   Presets,
   ValidationError,
-} from '../src/index'
-import type { Formula, TraceEvent } from '../src/index'
+} from '../src/index.js'
+import type { Formula, TraceEvent } from '../src/index.js'
 
 const ajv = new Ajv2020({ strict: true, allErrors: true })
 const validate = ajv.compile(formulaSchema)

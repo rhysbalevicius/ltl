@@ -16,7 +16,7 @@ import {
   observeRun,
   readJsonlTrace,
   VIOLATION_KEY,
-} from '../src/index'
+} from '../src/index.js'
 
 const workspace = mkdtempSync(join(tmpdir(), 'ltl-traces-'))
 

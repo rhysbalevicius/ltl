@@ -1,8 +1,8 @@
 import type { Action, Monitor, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'
-import type { Policy, Violation, ViolationResult } from './policy'
-import { decide, violationResult, violationsOf, ViolationError } from './policy'
-import type { TraceSource } from './trace'
-import { createTraceSource } from './trace'
+import type { Policy, Violation, ViolationResult } from './policy.js'
+import { decide, violationResult, violationsOf, ViolationError } from './policy.js'
+import type { TraceSource } from './trace.js'
+import { createTraceSource } from './trace.js'
 
 /**
  * The shape the guard needs from a tool.

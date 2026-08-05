@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkTrace, DEFAULT_WITHIN, describeFormula, Patterns, P } from '../src/index'
-import type { Formula, TraceEvent, VerdictStatus } from '../src/index'
+import { checkTrace, DEFAULT_WITHIN, describeFormula, Patterns, P } from '../src/index.js'
+import type { Formula, TraceEvent, VerdictStatus } from '../src/index.js'
 
 const drop = P.toolCall('drop')
 const write = P.toolCall('write')

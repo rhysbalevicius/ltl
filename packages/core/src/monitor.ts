@@ -1,12 +1,12 @@
-import type { AutomatonVerdict, RunOutcome } from './automaton'
-import { compileFormula, initialState, resolveAutomaton, stepAutomaton } from './automaton'
-import type { Check } from './check'
-import type { ValidationIssue, ValidationWarning } from './errors'
-import { ValidationError } from './errors'
-import type { TraceEvent } from './event'
-import type { Rule } from './rule'
-import type { Action, Leaning, VerdictEvent, VerdictStatus } from './verdict'
-import { validateRules } from './wellformed'
+import type { AutomatonVerdict, RunOutcome } from './automaton.js'
+import { compileFormula, initialState, resolveAutomaton, stepAutomaton } from './automaton.js'
+import type { Check } from './check.js'
+import type { ValidationIssue, ValidationWarning } from './errors.js'
+import { ValidationError } from './errors.js'
+import type { TraceEvent } from './event.js'
+import type { Rule } from './rule.js'
+import type { Action, Leaning, VerdictEvent, VerdictStatus } from './verdict.js'
+import { validateRules } from './wellformed.js'
 
 export type MonitorSpec = {
   rules: readonly Rule[]

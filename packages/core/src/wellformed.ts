@@ -1,7 +1,7 @@
-import type { ValidationIssue, ValidationReport, ValidationWarning } from './errors'
-import type { Formula, FormulaKind } from './formula'
-import { validateMatcher } from './matcher'
-import type { Rule } from './rule'
+import type { ValidationIssue, ValidationReport, ValidationWarning } from './errors.js'
+import type { Formula, FormulaKind } from './formula.js'
+import { validateMatcher } from './matcher.js'
+import type { Rule } from './rule.js'
 
 export const FORMULA_KINDS: readonly FormulaKind[] = [
   'atom',

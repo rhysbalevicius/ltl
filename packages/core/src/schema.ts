@@ -1,10 +1,10 @@
-import { ValidationError } from './errors'
-import type { ValidationIssue } from './errors'
-import type { Formula } from './formula'
-import { LTL } from './ltl'
-import type { Matcher } from './matcher'
-import { parseMatcher, TRACE_EVENT_KINDS, validateMatcher } from './matcher'
-import { FORMULA_KINDS, UNBOUNDED_LIVENESS_MESSAGE } from './wellformed'
+import { ValidationError } from './errors.js'
+import type { ValidationIssue } from './errors.js'
+import type { Formula } from './formula.js'
+import { LTL } from './ltl.js'
+import type { Matcher } from './matcher.js'
+import { parseMatcher, TRACE_EVENT_KINDS, validateMatcher } from './matcher.js'
+import { FORMULA_KINDS, UNBOUNDED_LIVENESS_MESSAGE } from './wellformed.js'
 
 export type AtomJson = { kind: 'atom'; matcher: Matcher }
 export type FormulaJson =

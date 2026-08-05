@@ -1,12 +1,12 @@
-export type { TraceEvent, TraceEventKind } from './event'
-export type { Prop } from './proposition'
+export type { TraceEvent, TraceEventKind } from './event.js'
+export type { Prop } from './proposition.js'
 export type {
   ValidationIssue,
   ValidationReport,
   ValidationWarning,
-} from './errors'
-export { ValidationError } from './errors'
-export type { FieldMatcher, FieldMatcherOp, JsonValue, Matcher } from './matcher'
+} from './errors.js'
+export { ValidationError } from './errors.js'
+export type { FieldMatcher, FieldMatcherOp, JsonValue, Matcher } from './matcher.js'
 export {
   compileMatcher,
   describeMatcher,
@@ -16,9 +16,9 @@ export {
   toProp,
   TRACE_EVENT_KINDS,
   validateMatcher,
-} from './matcher'
-export type { PayloadMatchers } from './p'
-export { P } from './p'
+} from './matcher.js'
+export type { PayloadMatchers } from './p.js'
+export { P } from './p.js'
 export type {
   Always,
   And,
@@ -34,8 +34,8 @@ export type {
   Or,
   Prev,
   Since,
-} from './formula'
-export type { AutomatonState, AutomatonVerdict, Program, RunOutcome, StepOutcome } from './automaton'
+} from './formula.js'
+export type { AutomatonState, AutomatonVerdict, Program, RunOutcome, StepOutcome } from './automaton.js'
 export {
   compileFormula,
   evaluatePast,
@@ -43,21 +43,21 @@ export {
   inspectAutomaton,
   resolveAutomaton,
   stepAutomaton,
-} from './automaton'
-export type { FormulaSpan, RenderedFormula } from './describe'
+} from './automaton.js'
+export type { FormulaSpan, RenderedFormula } from './describe.js'
 export type {
   CallBudgetOptions,
   Check,
   CheckOptions,
   DuplicateCallOptions,
   LoopOptions,
-} from './check'
-export { callSignature, Checks } from './check'
-export { describeFormula, renderFormula } from './describe'
-export type { Monitor, MonitorSpec, MonitorState, PropertyState, Transition } from './monitor'
-export { checkTrace, createMonitor } from './monitor'
-export type { EventuallyOptions, FormulaInput } from './ltl'
-export { LTL } from './ltl'
+} from './check.js'
+export { callSignature, Checks } from './check.js'
+export { describeFormula, renderFormula } from './describe.js'
+export type { Monitor, MonitorSpec, MonitorState, PropertyState, Transition } from './monitor.js'
+export { checkTrace, createMonitor } from './monitor.js'
+export type { EventuallyOptions, FormulaInput } from './ltl.js'
+export { LTL } from './ltl.js'
 export {
   BOOLEAN_KINDS,
   containsAlways,
@@ -71,14 +71,14 @@ export {
   subformulas,
   validateFormula,
   validateRules,
-} from './wellformed'
-export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns'
-export { DEFAULT_WITHIN, Patterns } from './patterns'
-export type { AtomJson, FormulaJson } from './schema'
-export { formulaSchema, formulaToJSON, parseFormula } from './schema'
-export type { PresetOptions, RespondWithinOptions, ToolRef } from './presets'
-export { Presets } from './presets'
-export type { Rule } from './rule'
+} from './wellformed.js'
+export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns.js'
+export { DEFAULT_WITHIN, Patterns } from './patterns.js'
+export type { AtomJson, FormulaJson } from './schema.js'
+export { formulaSchema, formulaToJSON, parseFormula } from './schema.js'
+export type { PresetOptions, RespondWithinOptions, ToolRef } from './presets.js'
+export { Presets } from './presets.js'
+export type { Rule } from './rule.js'
 export type {
   Action,
   Leaning,
@@ -86,7 +86,7 @@ export type {
   VerdictEvent,
   VerdictRuleRef,
   VerdictStatus,
-} from './verdict'
+} from './verdict.js'
 
 /** Stamped into every verdict artifact so consumers can detect format drift. */
 export const FORMAT_VERSION = 1

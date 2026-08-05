@@ -1,6 +1,6 @@
-import type { Formula } from './formula'
-import type { FormulaInput } from './ltl'
-import { LTL } from './ltl'
+import type { Formula } from './formula.js'
+import type { FormulaInput } from './ltl.js'
+import { LTL } from './ltl.js'
 
 /** Opinionated window for response-shaped properties, applied by Layer 2 and Layer 3 unless the author overrides it. */
 export const DEFAULT_WITHIN = 20

@@ -1,0 +1,13 @@
+{"runId":"run-looping","seq":0,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-looping","seq":1,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"satisfied","mode":"observe"}
+{"runId":"run-looping","seq":2,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-looping","seq":3,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"satisfied","mode":"observe"}
+{"runId":"run-looping","seq":4,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-looping","seq":4,"rule":{"id":"CHECK/loop/3","description":"no tool call repeats identically 3 times in a row"},"status":"violated","mode":"observe","cause":{"event":{"runId":"run-looping","seq":4,"ts":1754400000004,"kind":"tool.call","name":"fetchRates","payload":{"pair":"USD/EUR"}},"subformula":"loop(n=3)"}}
+{"runId":"run-looping","seq":5,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"satisfied","mode":"observe"}
+{"runId":"run-looping","seq":6,"rule":{"id":"SEC-01","description":"transferFunds requires a prior approval in this run"},"status":"satisfied","mode":"suspend"}
+{"runId":"run-looping","seq":6,"rule":{"id":"OBS-01","description":"every tool call gets a result"},"status":"satisfied","mode":"observe"}
+{"runId":"run-looping","seq":6,"rule":{"id":"SAFE-01","description":"dropTable never runs"},"status":"satisfied","mode":"deny"}
+{"runId":"run-looping","seq":6,"rule":{"id":"CODE-01","description":"no transfer above the desk limit"},"status":"satisfied","mode":"observe"}
+{"runId":"run-looping","seq":6,"rule":{"id":"CHECK/loop/3","description":"no tool call repeats identically 3 times in a row"},"status":"violated","mode":"observe"}
+{"runId":"run-looping","seq":6,"rule":{"id":"CHECK/call-budget/6","description":"at most 6 tool calls in a run"},"status":"satisfied","mode":"observe"}

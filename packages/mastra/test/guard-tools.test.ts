@@ -3,8 +3,8 @@ import { createMonitor, Presets, P, LTL } from '@rhysbalevicius/ltl-core'
 import type { Monitor, Rule, TraceEvent } from '@rhysbalevicius/ltl-core'
 import { z } from 'zod'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createTraceSource, guardTools, payloadHash, ViolationError } from '../src/index'
-import type { ViolationResult } from '../src/index'
+import { createTraceSource, guardTools, payloadHash, ViolationError } from '../src/index.js'
+import type { ViolationResult } from '../src/index.js'
 
 const SEC_01: Rule = Presets.requireBefore('transferFunds', 'approve', {
   id: 'SEC-01',

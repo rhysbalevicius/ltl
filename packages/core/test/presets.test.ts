@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { checkTrace, createMonitor, describeFormula, LTL, P, Presets } from '../src/index'
-import type { TraceEvent, VerdictEvent } from '../src/index'
+import { checkTrace, createMonitor, describeFormula, LTL, P, Presets } from '../src/index.js'
+import type { TraceEvent, VerdictEvent } from '../src/index.js'
 
 function call(seq: number, name: string): TraceEvent {
   return { runId: 'run-fx', seq, ts: seq, kind: 'tool.call', name }
