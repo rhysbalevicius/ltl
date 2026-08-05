@@ -1,6 +1,6 @@
 import { builtinModules } from 'node:module'
 import { readdirSync, readFileSync, existsSync } from 'node:fs'
-import { dirname, join, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 
@@ -111,6 +111,20 @@ function packageOf(specifier) {
   return specifier.startsWith('@') ? segments.slice(0, 2).join('/') : segments[0]
 }
 
+/**
+ * Catches a package reached by walking out of its own directory.
+ *
+ * `../../mastra/src/index.js` names no package, so the specifier rules never see it; the confinement it dodges is the same one
+ * they exist to enforce.
+ */
+function checkPathEscape(unit, unitDir, file, specifier) {
+  if (!specifier.startsWith('.') && !specifier.startsWith('/')) return
+  const target = specifier.startsWith('/') ? specifier : resolve(dirname(file), specifier)
+  const inside = relative(unitDir, target)
+  if (inside === '' || (!inside.startsWith('..') && !isAbsolute(inside))) return
+  fail(unit, file, `path import '${specifier}' reaches outside ${unit}; use the package name`)
+}
+
 function permits(allowed, pkg) {
   return allowed.some((entry) => (typeof entry === 'string' ? entry === pkg : entry.test(pkg)))
 }
@@ -135,16 +149,20 @@ for (const [unit, policy] of Object.entries(POLICY)) {
     }
   }
 
-  const sourceFiles = walk(join(unitDir, 'src'))
-  const allFiles = [...sourceFiles, ...walk(join(unitDir, 'test'))]
+  // The whole unit, not just `src` and `test`: a build config, a benchmark, or a scratch directory ships the same risk.
+  const sourceFiles = new Set(walk(join(unitDir, 'src')))
+  const allFiles = walk(unitDir)
 
   for (const file of allFiles) {
     const { statics, dynamics } = readSpecifiers(readFileSync(file, 'utf8'))
-    const isSource = sourceFiles.includes(file)
+    const isSource = sourceFiles.has(file)
 
     for (const specifier of statics) {
       const pkg = packageOf(specifier)
-      if (pkg === null) continue
+      if (pkg === null) {
+        checkPathEscape(unit, unitDir, file, specifier)
+        continue
+      }
 
       if (pkg === ANALYZE) {
         fail(unit, file, `'${ANALYZE}' must never be imported statically`)
@@ -171,7 +189,10 @@ for (const [unit, policy] of Object.entries(POLICY)) {
 
     for (const specifier of dynamics) {
       const pkg = packageOf(specifier)
-      if (pkg === null || pkg === 'node:builtin') continue
+      if (pkg === null) {
+        checkPathEscape(unit, unitDir, file, specifier)
+        continue
+      }
 
       for (const { family, owner } of CONFINED) {
         if (family.test(pkg) && unit !== owner) {
@@ -180,6 +201,13 @@ for (const [unit, policy] of Object.entries(POLICY)) {
       }
 
       if (!isSource || policy.externalImports === null) continue
+      if (pkg === 'node:builtin') {
+        // Deferring the load does not make it any less of a dependency.
+        if (unit === 'packages/core') {
+          fail(unit, file, `core carries zero runtime dependencies and may not import '${specifier}'`)
+        }
+        continue
+      }
       if (!permits([...policy.externalImports, ...policy.dynamicImports], pkg)) {
         fail(unit, file, `dynamic import of '${specifier}' is not permitted here`)
       }
