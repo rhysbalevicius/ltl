@@ -1,0 +1,53 @@
+{
+  "name": "@rhysbalevicius/ltl-cli",
+  "version": "0.1.0",
+  "description": "The ltl binary: check recorded traces against a rule set in CI, and reach optional static analysis by dynamic import.",
+  "license": "MIT",
+  "type": "module",
+  "author": "Rhys Balevicius",
+  "homepage": "https://github.com/rhysbalevicius/ltl#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rhysbalevicius/ltl.git",
+    "directory": "packages/cli"
+  },
+  "bugs": {
+    "url": "https://github.com/rhysbalevicius/ltl/issues"
+  },
+  "keywords": ["ltl", "cli", "runtime-verification", "ci", "agents"],
+  "files": ["dist"],
+  "bin": {
+    "ltl": "./dist/cli.js"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "types": "./src/index.ts",
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com",
+    "access": "public",
+    "main": "./dist/index.js",
+    "module": "./dist/index.js",
+    "types": "./dist/index.d.ts",
+    "exports": {
+      ".": {
+        "types": "./dist/index.d.ts",
+        "import": "./dist/index.js"
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@rhysbalevicius/ltl-core": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "tsup": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
