@@ -17,10 +17,17 @@ function trace(script: string): TraceEvent[] {
   })
 }
 
-/** Terminal status of the single rule under test, which is what a satisfying or violating trace is asserting. */
+/**
+ * Terminal status of the single rule under test, which is what a satisfying or violating trace is asserting.
+ *
+ * A missing verdict is a failure, not a pass: defaulting it to `satisfied` would make a pattern that reports nothing at all
+ * indistinguishable from one that holds.
+ */
 function outcome(formula: Formula, script: string): VerdictStatus {
   const verdicts = checkTrace({ rules: [{ id: 'UNDER-TEST', description: 'pattern under test', formula }] }, trace(script))
-  return verdicts[verdicts.length - 1]?.status ?? 'satisfied'
+  const last = verdicts[verdicts.length - 1]
+  if (last === undefined) throw new Error(`no verdict for ${describeFormula(formula)} over ${JSON.stringify(script)}`)
+  return last.status
 }
 
 describe('absence', () => {
@@ -72,9 +79,20 @@ describe('precedence', () => {
     expect(outcome(rule, 'wta')).toBe('violated')
   })
 
-  it('counts an enabler that coincides with nothing later', () => {
+  it('holds vacuously when the guarded event never occurs at all', () => {
     expect(outcome(rule, 'aww')).toBe('satisfied')
     expect(outcome(rule, 'www')).toBe('satisfied')
+  })
+
+  it('is not satisfied merely because the enabler appears somewhere', () => {
+    // The enabler has to precede: after the fact does not count, and the second transfer inherits the first one's failure.
+    expect(outcome(rule, 'taw')).toBe('violated')
+    expect(outcome(rule, 'tat')).toBe('violated')
+    expect(outcome(rule, 'atat')).toBe('satisfied')
+  })
+
+  it('accepts an enabler at the same position as the first guarded event', () => {
+    expect(outcome(rule, 'at')).toBe('satisfied')
   })
 })
 

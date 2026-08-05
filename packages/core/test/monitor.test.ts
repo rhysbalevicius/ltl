@@ -40,17 +40,37 @@ const SPEC: MonitorSpec = {
   checks: [Checks.loop({ n: 2 }), Checks.duplicateCall({ window: 4 }), Checks.callBudget({ max: 5 })],
 }
 
+/** The repetition checks key on the payload, so a generator that never varies it would leave their counters unexercised. */
+const arbPayload = fc.option(
+  fc.record({ amount: fc.constantFrom(1, 2), tag: fc.constantFrom('x', 'y') }),
+  { nil: undefined },
+)
+
+const arbMeta = fc.option(fc.record({ payloadHash: fc.constantFrom('h1', 'h2') }), { nil: undefined })
+
+const arbShape = fc.record({
+  kind: fc.constantFrom(...KINDS),
+  name: fc.constantFrom(...NAMES),
+  payload: arbPayload,
+  meta: arbMeta,
+})
+
+type EventShape = { kind: TraceEventKind; name: string; payload?: unknown; meta?: Record<string, unknown> }
+
+function eventOf(shape: EventShape, seq: number): TraceEvent {
+  const event: TraceEvent = { runId: 'run-1', seq, ts: seq, kind: shape.kind, name: shape.name }
+  // Spread into ordinary objects: the generator hands back null-prototype records, which no adapter would ever produce.
+  if (shape.payload !== undefined) event.payload = { ...(shape.payload as object) }
+  if (shape.meta !== undefined) event.meta = { ...shape.meta }
+  return event
+}
+
 const arbEvent = (seq: number): fc.Arbitrary<TraceEvent> =>
-  fc.record({
-    kind: fc.constantFrom(...KINDS),
-    name: fc.constantFrom(...NAMES),
-  }).map(({ kind, name }) => ({ runId: 'run-1', seq, ts: seq, kind, name }))
+  arbShape.map((shape) => eventOf(shape as EventShape, seq))
 
 const arbTrace = fc
-  .array(fc.tuple(fc.constantFrom(...KINDS), fc.constantFrom(...NAMES)), { maxLength: 30 })
-  .map((pairs) =>
-    pairs.map(([kind, name], seq): TraceEvent => ({ runId: 'run-1', seq, ts: seq, kind, name })),
-  )
+  .array(arbShape, { maxLength: 30 })
+  .map((shapes) => shapes.map((shape, seq) => eventOf(shape as EventShape, seq)))
 
 /** Structural clone written out rather than borrowed from a host global, since core typechecks against ES2022 alone. */
 function clone<T>(value: T): T {
@@ -70,15 +90,34 @@ describe('peek is side-effect free by construction', () => {
         for (const event of events) monitor.step(event)
 
         const before = clone(monitor.state)
+        const event = clone(candidate)
         const first = monitor.peek(candidate)
         const second = monitor.peek(candidate)
         const third = monitor.peek(candidate)
 
         expect(monitor.state).toStrictEqual(before)
+        // The caller still owns the candidate: a guard reuses it verbatim when the decision comes back `observe`.
+        expect(candidate).toStrictEqual(event)
         expect(second).toStrictEqual(first)
         expect(third).toStrictEqual(first)
       }),
       { numRuns: 300 },
+    )
+  })
+
+  it('does not write to the events it is given', () => {
+    fc.assert(
+      fc.property(arbTrace, arbEvent(999), (events, candidate) => {
+        const monitor = createMonitor(SPEC)
+        const originals = events.map((event) => clone(event))
+        for (const event of events) monitor.step(event)
+        monitor.peek(candidate)
+        monitor.step(candidate)
+        monitor.finish('completed')
+
+        expect(events).toStrictEqual(originals)
+      }),
+      { numRuns: 200 },
     )
   })
 
@@ -166,6 +205,18 @@ describe('monitor construction', () => {
       ...RULES.map((rule) => rule.id),
       ...(SPEC.checks ?? []).map((check) => check.id),
     ])
+  })
+
+  it('keeps the opening state available after the run has moved on', () => {
+    // `initialState` is what a scrubbing timeline replays from, so committing must not carry it along.
+    const monitor = createMonitor(SPEC)
+    const opening = clone(monitor.initialState)
+
+    monitor.step({ runId: 'run-1', seq: 0, ts: 0, kind: 'tool.call', name: 'c' })
+
+    expect(monitor.initialState).toStrictEqual(opening)
+    expect(monitor.state).not.toStrictEqual(monitor.initialState)
+    expect(monitor.state.find((property) => property.ruleId === 'SAFE-01')?.status).toBe('violated')
   })
 
   it('resolves each rule mode against the global default and the enforce shorthand', () => {
