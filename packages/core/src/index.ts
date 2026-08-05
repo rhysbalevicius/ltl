@@ -45,6 +45,8 @@ export {
   stepAutomaton,
 } from './automaton'
 export { describeFormula } from './describe'
+export type { Monitor, MonitorSpec, MonitorState, PropertyState, Transition } from './monitor'
+export { checkTrace, createMonitor } from './monitor'
 export type { EventuallyOptions, FormulaInput } from './ltl'
 export { LTL } from './ltl'
 export {
