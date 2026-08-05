@@ -1,4 +1,4 @@
-import type { Formula } from './formula'
+import type { Formula, FormulaKind } from './formula'
 
 const PRECEDENCE = {
   atom: 5,
@@ -9,63 +9,140 @@ const PRECEDENCE = {
   since: 1,
 } as const
 
-function wrap(rendered: string, inner: number, outer: number): string {
-  return inner < outer ? `(${rendered})` : rendered
+export type FormulaSpan = {
+  /** Offset of this subformula's first character in the rendered text. */
+  start: number
+  /** Offset one past its last character. */
+  end: number
+  kind: FormulaKind
+  /** Dotted path from the root, matching the paths validation reports. */
+  path: string
+  text: string
 }
 
-/** Unary operators read as `OP operand` over an atom and `OP(operand)` over anything else, which is what makes `G(p -> F<=20 q)` come out verbatim. */
-function unary(symbol: string, operand: Formula): string {
-  return operand.kind === 'atom' ? `${symbol} ${render(operand, 0)}` : `${symbol}(${render(operand, 0)})`
+export type RenderedFormula = {
+  text: string
+  spans: readonly FormulaSpan[]
 }
 
-function render(formula: Formula, outer: number): string {
+type Frame = {
+  path: string
+  start: number
+  spans: FormulaSpan[]
+}
+
+function record(formula: Formula, frame: Frame, text: string): string {
+  frame.spans.push({ start: frame.start, end: frame.start + text.length, kind: formula.kind, path: frame.path, text })
+  return text
+}
+
+/** Renders `operand` after a prefix operator, parenthesising anything that is not a bare atom. */
+function unary(formula: Formula, symbol: string, operand: Formula, frame: Frame, separator: ' ' | '' = ' '): string {
+  const bare = operand.kind === 'atom'
+  const lead = bare ? `${symbol}${separator}` : `${symbol}(`
+  const inner = build(operand, 0, `${frame.path}.operand`, frame.start + lead.length, frame.spans)
+  return record(formula, frame, bare ? `${lead}${inner}` : `${lead}${inner})`)
+}
+
+function infix(
+  formula: Formula,
+  precedence: number,
+  outer: number,
+  parts: readonly (readonly [path: string, node: Formula, precedence: number])[],
+  separator: string,
+  frame: Frame,
+): string {
+  const wrapped = precedence < outer
+  let cursor = frame.start + (wrapped ? 1 : 0)
+  const rendered: string[] = []
+
+  for (const [segment, node, childPrecedence] of parts) {
+    const text = build(node, childPrecedence, `${frame.path}.${segment}`, cursor, frame.spans)
+    rendered.push(text)
+    cursor += text.length + separator.length
+  }
+
+  const inner = rendered.join(separator)
+  return record(formula, frame, wrapped ? `(${inner})` : inner)
+}
+
+function build(formula: Formula, outer: number, path: string, start: number, spans: FormulaSpan[]): string {
+  const frame: Frame = { path, start, spans }
+
   switch (formula.kind) {
     case 'atom':
-      return formula.prop.name
+      return record(formula, frame, formula.prop.name)
     case 'not':
-      return formula.operand.kind === 'atom'
-        ? `!${render(formula.operand, 0)}`
-        : `!(${render(formula.operand, 0)})`
+      return unary(formula, '!', formula.operand, frame, '')
+    case 'always':
+      return unary(formula, 'G', formula.operand, frame)
+    case 'prev':
+      return unary(formula, 'Y', formula.operand, frame)
+    case 'once':
+      return unary(formula, 'O', formula.operand, frame)
+    case 'historically':
+      return unary(formula, 'H', formula.operand, frame)
+    case 'next':
+      return unary(formula, 'X', formula.operand, frame)
+    case 'eventually':
+      return unary(formula, `F<=${formula.within}`, formula.operand, frame)
     case 'and':
-      return wrap(
-        formula.operands.map((operand) => render(operand, PRECEDENCE.and)).join(' & '),
+      return infix(
+        formula,
         PRECEDENCE.and,
         outer,
+        formula.operands.map((operand, index) => [`operands[${index}]`, operand, PRECEDENCE.and] as const),
+        ' & ',
+        frame,
       )
     case 'or':
-      return wrap(
-        formula.operands.map((operand) => render(operand, PRECEDENCE.or)).join(' | '),
+      return infix(
+        formula,
         PRECEDENCE.or,
         outer,
+        formula.operands.map((operand, index) => [`operands[${index}]`, operand, PRECEDENCE.or] as const),
+        ' | ',
+        frame,
       )
     case 'implies':
-      return wrap(
-        `${render(formula.antecedent, PRECEDENCE.implies + 1)} -> ${render(formula.consequent, PRECEDENCE.implies)}`,
+      return infix(
+        formula,
         PRECEDENCE.implies,
         outer,
+        [
+          ['antecedent', formula.antecedent, PRECEDENCE.implies + 1],
+          ['consequent', formula.consequent, PRECEDENCE.implies],
+        ],
+        ' -> ',
+        frame,
       )
-    case 'always':
-      return unary('G', formula.operand)
-    case 'prev':
-      return unary('Y', formula.operand)
-    case 'once':
-      return unary('O', formula.operand)
-    case 'historically':
-      return unary('H', formula.operand)
-    case 'next':
-      return unary('X', formula.operand)
-    case 'eventually':
-      return unary(`F<=${formula.within}`, formula.operand)
     case 'since':
-      return wrap(
-        `${render(formula.left, PRECEDENCE.since + 1)} S ${render(formula.right, PRECEDENCE.since + 1)}`,
+      return infix(
+        formula,
         PRECEDENCE.since,
         outer,
+        [
+          ['left', formula.left, PRECEDENCE.since + 1],
+          ['right', formula.right, PRECEDENCE.since + 1],
+        ],
+        ' S ',
+        frame,
       )
   }
 }
 
-/** Renders a formula in standard temporal-logic notation: `G`, `F<=k`, `X`, `Y`, `O`, `H`, `S`, with `!`, `&`, `|`, `->`. */
+/**
+ * Renders a formula in standard temporal-logic notation together with the character span of every subformula.
+ *
+ * The spans are what lets a viewer highlight the failing subterm inside the rendered property rather than printing it twice.
+ */
+export function renderFormula(formula: Formula, path = 'formula'): RenderedFormula {
+  const spans: FormulaSpan[] = []
+  const text = build(formula, 0, path, 0, spans)
+  return { text, spans: spans.sort((a, b) => a.start - b.start || b.end - a.end) }
+}
+
+/** Standard notation alone: `G`, `F<=k`, `X`, `Y`, `O`, `H`, `S`, with `!`, `&`, `|`, `->`. */
 export function describeFormula(formula: Formula): string {
-  return render(formula, 0)
+  return build(formula, 0, 'formula', 0, [])
 }

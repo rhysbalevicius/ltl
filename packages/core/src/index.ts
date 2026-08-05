@@ -44,7 +44,8 @@ export {
   resolveAutomaton,
   stepAutomaton,
 } from './automaton'
-export { describeFormula } from './describe'
+export type { FormulaSpan, RenderedFormula } from './describe'
+export { describeFormula, renderFormula } from './describe'
 export type { Monitor, MonitorSpec, MonitorState, PropertyState, Transition } from './monitor'
 export { checkTrace, createMonitor } from './monitor'
 export type { EventuallyOptions, FormulaInput } from './ltl'
