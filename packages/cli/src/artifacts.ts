@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto'
 import {
   checkTrace,
+  createMonitor,
   describeFormula,
   FORMAT_VERSION,
   formulaToJSON,
@@ -161,9 +162,14 @@ export function buildArtifacts(
   options: BuildOptions = {},
 ): Artifacts {
   const verdictPath = options.verdictPath ?? ((id: string) => `${id}.verdicts.jsonl`)
-  const modes = new Map<string, Action>()
-  for (const rule of spec.rules) modes.set(rule.id, rule.mode ?? spec.onViolation ?? 'observe')
-  for (const check of spec.checks ?? []) modes.set(check.id, check.mode ?? spec.onViolation ?? 'observe')
+
+  const duplicate = traces.map((trace) => trace.id).find((id, index, all) => all.indexOf(id) !== index)
+  if (duplicate !== undefined) {
+    throw new Error(`two traces share the id ${JSON.stringify(duplicate)}; ids key the verdict streams and must be unique`)
+  }
+
+  // Read from a monitor rather than recomputed, so the manifest reports the mode the engine will actually enforce.
+  const modes: ReadonlyMap<string, Action> = createMonitor(spec).modes
 
   const manifest = manifestOf(spec, modes)
   const ruleIds = manifest.map((entry) => entry.id)

@@ -1,10 +1,10 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join, relative, resolve } from 'node:path'
 import { createMonitor } from '@rhysbalevicius/ltl-core'
 import type { VerdictEvent } from '@rhysbalevicius/ltl-core'
 import { buildArtifacts, toJsonl } from './artifacts.js'
 import type { Artifacts } from './artifacts.js'
-import { ConfigError, loadSpec, loadTraces } from './load.js'
+import { ConfigError, loadSpec, loadTraces, toPosix } from './load.js'
 import type { LoadedTraceFile } from './load.js'
 
 export type CheckOptions = {
@@ -76,24 +76,55 @@ function describeFailure(traceId: string, verdict: VerdictEvent): string {
   return `  ${traceId}  ${verdict.rule.id}  ${verdict.status}  at ${at}${because}`
 }
 
-function writeArtifacts(artifacts: Artifacts, traces: readonly LoadedTraceFile[], out: string | undefined): string[] {
+type Layout = {
+  summaryPath: string
+  /** Absolute destination of each trace's verdict stream, by trace id. */
+  targets: ReadonlyMap<string, string>
+  /** What the summary records for a trace, resolvable from wherever the summary itself lands. */
+  reference(id: string): string
+}
+
+/**
+ * Decides where every artifact goes before any of them is built.
+ *
+ * The summary points at the verdict streams, so the two have to be planned together: without `--out` each stream is written
+ * beside its own trace while the summary lands beside the first, and a reader following a bare file name from there would miss
+ * every trace that came from somewhere else.
+ */
+function planLayout(traces: readonly LoadedTraceFile[], out: string | undefined): Layout {
+  const summaryDir = out === undefined ? resolve(dirname(traces[0]?.path ?? '.')) : resolve(out)
+  const targets = new Map<string, string>()
+
+  for (const trace of traces) {
+    const directory = out === undefined ? resolve(dirname(trace.path)) : resolve(out)
+    targets.set(trace.id, join(directory, `${trace.id}.verdicts.jsonl`))
+  }
+
+  return {
+    summaryPath: join(summaryDir, 'summary.json'),
+    targets,
+    reference: (id) => {
+      const target = targets.get(id)
+      if (target === undefined) return `${id}.verdicts.jsonl`
+      const from = relative(summaryDir, target)
+      return toPosix(from === '' ? `${id}.verdicts.jsonl` : from)
+    },
+  }
+}
+
+function writeArtifacts(artifacts: Artifacts, layout: Layout): string[] {
   const written: string[] = []
-  const byId = new Map(traces.map((trace) => [trace.id, trace]))
 
   for (const [id, verdicts] of artifacts.verdicts) {
-    const source = byId.get(id)
-    const directory = out === undefined ? dirname(source?.path ?? '.') : resolve(out)
-    const target = join(directory, `${id}.verdicts.jsonl`)
+    const target = layout.targets.get(id) as string
     mkdirSync(dirname(target), { recursive: true })
     writeFileSync(target, toJsonl(verdicts))
     written.push(target)
   }
 
-  const summaryDir = out === undefined ? dirname(traces[0]?.path ?? '.') : resolve(out)
-  mkdirSync(summaryDir, { recursive: true })
-  const summaryPath = join(summaryDir, 'summary.json')
-  writeFileSync(summaryPath, `${JSON.stringify(artifacts.summary, null, 2)}\n`)
-  written.push(summaryPath)
+  mkdirSync(dirname(layout.summaryPath), { recursive: true })
+  writeFileSync(layout.summaryPath, `${JSON.stringify(artifacts.summary, null, 2)}\n`)
+  written.push(layout.summaryPath)
 
   return written
 }
@@ -134,9 +165,14 @@ export async function check(argv: readonly string[]): Promise<CheckResult> {
     return { stdout: '', stderr: `ltl check: ${(error as Error).message}\n`, code: 2 }
   }
 
-  const artifacts = buildArtifacts(spec, traces, {
-    verdictPath: (id) => `${id}.verdicts.jsonl`,
-  })
+  const layout = planLayout(traces, options.out)
+
+  let artifacts: Artifacts
+  try {
+    artifacts = buildArtifacts(spec, traces, { verdictPath: layout.reference })
+  } catch (error) {
+    return { stdout: '', stderr: `ltl check: ${(error as Error).message}\n`, code: 2 }
+  }
 
   const failures: string[] = []
   for (const [id, verdicts] of artifacts.verdicts) {
@@ -160,7 +196,13 @@ export async function check(argv: readonly string[]): Promise<CheckResult> {
   )
 
   if (options.write) {
-    const written = writeArtifacts(artifacts, traces, options.out)
+    let written: string[]
+    try {
+      written = writeArtifacts(artifacts, layout)
+    } catch (error) {
+      // A directory that cannot be written is something the user fixes, not a broken check: report it as configuration.
+      return { stdout: '', stderr: `ltl check: cannot write artifacts: ${(error as Error).message}\n`, code: 2 }
+    }
     lines.push(`  wrote ${written.length} ${written.length === 1 ? 'file' : 'files'}, including ${written.at(-1) ?? ''}`)
   }
 
