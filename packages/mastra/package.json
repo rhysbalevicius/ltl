@@ -14,9 +14,18 @@
   "bugs": {
     "url": "https://github.com/rhysbalevicius/ltl/issues"
   },
-  "keywords": ["ltl", "mastra", "runtime-verification", "guardrails", "agents", "workflows"],
+  "keywords": [
+    "ltl",
+    "mastra",
+    "runtime-verification",
+    "guardrails",
+    "agents",
+    "workflows"
+  ],
   "sideEffects": false,
-  "files": ["dist"],
+  "files": [
+    "dist"
+  ],
   "exports": {
     ".": "./src/index.ts"
   },
@@ -43,9 +52,14 @@
     "@rhysbalevicius/ltl-core": "workspace:*"
   },
   "devDependencies": {
+    "@mastra/core": "^1.56.0",
     "@types/node": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "^4.4.3"
+  },
+  "peerDependencies": {
+    "@mastra/core": ">=1.56.0"
   }
 }

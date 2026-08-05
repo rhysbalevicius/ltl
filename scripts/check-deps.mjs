@@ -32,7 +32,7 @@ const POLICY = {
     dynamicImports: [],
   },
   'packages/mastra': {
-    runtime: [CORE],
+    runtime: [CORE, MASTRA],
     externalImports: [CORE, MASTRA],
     dynamicImports: [],
   },
