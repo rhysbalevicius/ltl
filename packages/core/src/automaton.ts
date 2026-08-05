@@ -1,4 +1,4 @@
-import { describeFormula } from './describe.js'
+import { describeFormula, renderFormula } from './describe.js'
 import { ValidationError } from './errors.js'
 import type { TraceEvent } from './event.js'
 import type { Formula } from './formula.js'
@@ -116,50 +116,76 @@ export function compileFormula(formula: Formula): Program {
   const pastDefinite: boolean[] = []
   let maxBound = 0
 
-  const add = (node: ProgramNode, source: Formula): number => {
+  // Labels come from the rendering of the whole rule, keyed by path, so a blamed subformula is a substring of the printed
+  // property rather than a standalone rendering of it — the two differ wherever the printer adds parentheses for precedence.
+  const rendered = renderFormula(formula)
+  const byPath = new Map(rendered.spans.map((span) => [span.path, span.text]))
+
+  const add = (node: ProgramNode, source: Formula, path: string): number => {
     nodes.push(node)
-    labels.push(describeFormula(source))
+    labels.push(byPath.get(path) ?? describeFormula(source))
     seeds.push(node.kind === 'historically')
     pastDefinite.push(isPastDefinite(source))
     return nodes.length - 1
   }
 
-  const walk = (source: Formula): number => {
+  const walk = (source: Formula, path: string): number => {
     switch (source.kind) {
       case 'atom':
-        return add({ kind: 'atom', prop: source.prop }, source)
+        return add({ kind: 'atom', prop: source.prop }, source, path)
       case 'not':
-        return add({ kind: 'not', operand: walk(source.operand) }, source)
+        return add({ kind: 'not', operand: walk(source.operand, `${path}.operand`) }, source, path)
       case 'and':
-        return add({ kind: 'and', operands: source.operands.map(walk) }, source)
+        return add(
+          { kind: 'and', operands: source.operands.map((o, i) => walk(o, `${path}.operands[${i}]`)) },
+          source,
+          path,
+        )
       case 'or':
-        return add({ kind: 'or', operands: source.operands.map(walk) }, source)
+        return add(
+          { kind: 'or', operands: source.operands.map((o, i) => walk(o, `${path}.operands[${i}]`)) },
+          source,
+          path,
+        )
       case 'implies':
         return add(
-          { kind: 'implies', antecedent: walk(source.antecedent), consequent: walk(source.consequent) },
+          {
+            kind: 'implies',
+            antecedent: walk(source.antecedent, `${path}.antecedent`),
+            consequent: walk(source.consequent, `${path}.consequent`),
+          },
           source,
+          path,
         )
       case 'prev':
-        return add({ kind: 'prev', operand: walk(source.operand) }, source)
+        return add({ kind: 'prev', operand: walk(source.operand, `${path}.operand`) }, source, path)
       case 'once':
-        return add({ kind: 'once', operand: walk(source.operand) }, source)
+        return add({ kind: 'once', operand: walk(source.operand, `${path}.operand`) }, source, path)
       case 'historically':
-        return add({ kind: 'historically', operand: walk(source.operand) }, source)
+        return add({ kind: 'historically', operand: walk(source.operand, `${path}.operand`) }, source, path)
       case 'since':
-        return add({ kind: 'since', left: walk(source.left), right: walk(source.right) }, source)
+        return add(
+          { kind: 'since', left: walk(source.left, `${path}.left`), right: walk(source.right, `${path}.right`) },
+          source,
+          path,
+        )
       case 'next':
-        return add({ kind: 'next', operand: walk(source.operand) }, source)
+        return add({ kind: 'next', operand: walk(source.operand, `${path}.operand`) }, source, path)
       case 'eventually':
         maxBound = Math.max(maxBound, source.within)
-        return add({ kind: 'eventually', operand: walk(source.operand), within: source.within }, source)
+        return add(
+          { kind: 'eventually', operand: walk(source.operand, `${path}.operand`), within: source.within },
+          source,
+          path,
+        )
       case 'always':
-        return walk(source.operand)
+        return walk(source.operand, `${path}.operand`)
     }
   }
 
-  const bodyIndex = walk(formula)
+  const bodyIndex = walk(formula, 'formula')
 
-  return { nodes, labels, seeds, pastDefinite, bodyIndex, maxBound, source: formula, text: describeFormula(formula) }
+  return { nodes, labels, seeds, pastDefinite, bodyIndex, maxBound, source: formula, text: rendered.text }
 }
 
 export function initialState(program: Program): AutomatonState {
@@ -315,18 +341,60 @@ function expiryTick(residual: Residual, tick: number): number {
   }
 }
 
+/**
+ * The definite value of a subterm at this tick, or undefined when it is still pending.
+ *
+ * The recurrence only fills slots for past-definite nodes, so a subterm containing a future operator has to be re-folded here
+ * rather than read out of the value array, where it would look indistinguishable from false.
+ */
+function definiteValue(program: Program, index: number, current: readonly boolean[], tick: number): boolean | undefined {
+  if (program.pastDefinite[index]) return current[index] === true
+  const residual = residualOf(program, index, current, tick)
+  return residual.t === 'const' ? residual.value : undefined
+}
+
 /** Narrows a false result to the smallest subterm that forces it, so the viewer can highlight the failing span. */
-function blame(program: Program, index: number, current: readonly boolean[]): number {
+function blame(program: Program, index: number, current: readonly boolean[], tick: number): number {
   const node = program.nodes[index] as ProgramNode
   switch (node.kind) {
     case 'and': {
-      const culprit = node.operands.find((operand) => current[operand] !== true)
-      return culprit === undefined ? index : blame(program, culprit, current)
+      const culprit = node.operands.find(
+        (operand) => definiteValue(program, operand, current, tick) === false,
+      )
+      return culprit === undefined ? index : blame(program, culprit, current, tick)
     }
     case 'implies':
-      return current[node.antecedent] === true ? blame(program, node.consequent, current) : index
+      return definiteValue(program, node.antecedent, current, tick) === true
+        ? blame(program, node.consequent, current, tick)
+        : index
     default:
       return index
+  }
+}
+
+/** The leaf of a pending residual that resolves false at this tick, which is the obligation that actually expired. */
+function failedLeaf(program: Program, residual: Residual, current: readonly boolean[], tick: number): number | undefined {
+  switch (residual.t) {
+    case 'const':
+      return undefined
+    case 'until': {
+      const node = program.nodes[residual.node] as { kind: 'eventually'; operand: number }
+      return current[node.operand] !== true && tick >= residual.deadline ? residual.node : undefined
+    }
+    case 'at': {
+      const node = program.nodes[residual.node] as { kind: 'next'; operand: number }
+      return tick >= residual.tick && current[node.operand] !== true ? residual.node : undefined
+    }
+    case 'not':
+      return failedLeaf(program, residual.part, current, tick)
+    case 'and':
+    case 'or': {
+      for (const part of residual.parts) {
+        const found = failedLeaf(program, part, current, tick)
+        if (found !== undefined) return found
+      }
+      return undefined
+    }
   }
 }
 
@@ -356,20 +424,29 @@ export function stepAutomaton(program: Program, state: AutomatonState, event: Tr
     const residual = refresh(program, obligation.residual, current, tick)
     if (residual.t === 'const') {
       if (residual.value) continue
+      const failed = failedLeaf(program, obligation.residual, current, tick) ?? obligation.futureNodes[0]
       cause ??= {
         event: obligation.event,
-        subformula: program.labels[expiredNode(program, obligation, tick)] ?? program.text,
+        subformula: (failed === undefined ? undefined : program.labels[failed]) ?? program.text,
       }
       continue
     }
-    kept.push({ ...obligation, residual })
+    kept.push({
+      ...obligation,
+      residual,
+      futureNodes: futureNodesOf(residual),
+      expiresAtTick: expiryTick(residual, tick),
+    })
   }
 
   if (cause === undefined) {
     const body = residualOf(program, program.bodyIndex, current, tick)
     if (body.t === 'const') {
       if (!body.value) {
-        cause = { event, subformula: program.labels[blame(program, program.bodyIndex, current)] ?? program.text }
+        cause = {
+          event,
+          subformula: program.labels[blame(program, program.bodyIndex, current, tick)] ?? program.text,
+        }
       }
     } else {
       kept.push({
@@ -402,15 +479,6 @@ export function stepAutomaton(program: Program, state: AutomatonState, event: Tr
   }
 }
 
-function expiredNode(program: Program, obligation: Obligation, tick: number): number {
-  for (const node of obligation.futureNodes) {
-    const candidate = program.nodes[node] as ProgramNode
-    if (candidate.kind === 'eventually' && obligation.openedTick + candidate.within <= tick) return node
-    if (candidate.kind === 'next') return node
-  }
-  return obligation.futureNodes[0] ?? program.bodyIndex
-}
-
 /**
  * End-of-run resolution.
  *
@@ -431,12 +499,11 @@ export function resolveAutomaton(
   if (outcome !== 'completed') return { status: 'unresolved' }
 
   const first = failing[0] as Obligation
+  // `futureNodes` tracks the refreshed residual, so what is named here is a leaf still open at the end, not one long since met.
+  const open = first.futureNodes[0] ?? program.bodyIndex
   return {
     status: 'violated',
-    cause: {
-      event: first.event,
-      subformula: program.labels[first.futureNodes[0] ?? program.bodyIndex] ?? program.text,
-    },
+    cause: { event: first.event, subformula: program.labels[open] ?? program.text },
   }
 }
 
