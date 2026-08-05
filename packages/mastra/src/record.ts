@@ -39,10 +39,25 @@ export function createJsonlRecorder(options: JsonlRecorderOptions): JsonlRecorde
   }
 }
 
-/** Reads a recorded trace back, skipping blank lines so a partially written file still loads. */
+/**
+ * Reads a recorded trace back, skipping blank lines.
+ *
+ * A run killed mid-append leaves a final line with no newline and half an object on it. That prefix is the case a trace is
+ * most wanted for, so the last line is allowed to be unparseable and is dropped; an unparseable line anywhere earlier is real
+ * corruption and still throws.
+ */
 export function readJsonlTrace(path: string): TraceEvent[] {
-  return readFileSync(path, 'utf8')
+  const lines = readFileSync(path, 'utf8')
     .split('\n')
     .filter((line) => line.trim() !== '')
-    .map((line) => JSON.parse(line) as TraceEvent)
+
+  const events: TraceEvent[] = []
+  for (const [index, line] of lines.entries()) {
+    try {
+      events.push(JSON.parse(line) as TraceEvent)
+    } catch (error) {
+      if (index < lines.length - 1) throw error
+    }
+  }
+  return events
 }

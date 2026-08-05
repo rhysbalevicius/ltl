@@ -65,6 +65,9 @@ function statusOf(payload: unknown): string | undefined {
   return undefined
 }
 
+/** Step statuses that mean the step is still live: it will report again, so it has not finished. */
+const STILL_RUNNING: ReadonlySet<string> = new Set(['running', 'suspended', 'waiting', 'paused'])
+
 /**
  * Fills the gaps the guards leave: run suspension, resumption, and completion, plus the boundaries of unguarded steps.
  *
@@ -76,6 +79,7 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
   const source = options.source ?? createTraceSource({ runId: (run as WatchableRun).runId ?? undefined })
   const guarded = new Set(options.guardedSteps ?? [])
   const events: TraceEvent[] = []
+  const settled = new Set<string>()
   let outcome: RunOutcome | undefined
   let detach: (() => void) | undefined
 
@@ -122,13 +126,21 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
 
     if (type === 'workflow-step-start' || type === 'step-start') {
       const id = stepIdOf(payload)
-      if (id !== undefined && !guarded.has(id)) commit(source.stepStart(id, payload))
+      if (id === undefined || guarded.has(id)) return
+      settled.delete(id)
+      commit(source.stepStart(id, payload))
       return
     }
 
-    if (type === 'workflow-step-result' || type === 'workflow-step-finish' || type === 'step-finish') {
+    // A step reports its outcome once and its bookkeeping separately; only the outcome closes it, and only when it really
+    // concluded — a step that suspended will start again, and the resumed half is the one that finishes.
+    if (type === 'workflow-step-result' || type === 'step-result') {
       const id = stepIdOf(payload)
-      if (id !== undefined && !guarded.has(id)) commit(source.stepFinish(id, payload))
+      if (id === undefined || guarded.has(id) || settled.has(id)) return
+      const status = statusOf(payload)
+      if (status !== undefined && STILL_RUNNING.has(status)) return
+      settled.add(id)
+      commit(source.stepFinish(id, payload))
     }
   }
 
@@ -148,11 +160,4 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
     },
     stop: () => detach?.(),
   }
-}
-
-export type GuardedStepSource = { steps?: Record<string, unknown> }
-
-/** The step ids a guarded workflow already emits for, so an observer can be told to leave them alone. */
-export function guardedStepIds(workflow: GuardedStepSource): string[] {
-  return Object.keys(workflow.steps ?? {})
 }
