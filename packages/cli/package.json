@@ -50,6 +50,7 @@
   },
   "devDependencies": {
     "@rhysbalevicius/ltl-analyze": "workspace:*",
+    "@rhysbalevicius/ltl-mastra": "workspace:*",
     "@types/node": "catalog:",
     "tsup": "catalog:",
     "typescript": "catalog:",

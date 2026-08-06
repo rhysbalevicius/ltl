@@ -1,10 +1,11 @@
 import { writeFileSync } from 'node:fs'
-import { describeFormula } from '@rhysbalevicius/ltl-core'
-import type { MonitorSpec, TraceEvent } from '@rhysbalevicius/ltl-core'
+import { containsQuantifier, describeFormula, FORMAT_VERSION, graphFromDescription } from '@rhysbalevicius/ltl-core'
+import type { MonitorSpec, Rule, TraceEvent, WorkflowGraph } from '@rhysbalevicius/ltl-core'
 import type { CheckResult } from './check.js'
 import { ConfigError, loadSpec } from './load.js'
 
 const ANALYZE = '@rhysbalevicius/ltl-analyze'
+const MASTRA = '@rhysbalevicius/ltl-mastra'
 
 export type AnalyzeOptions = {
   command: 'vacuity' | 'consistency' | 'verify' | 'witness'
@@ -114,6 +115,34 @@ type AnalyzeModule = {
     truncated: boolean
     findings: readonly { ruleId: string; status: string; message: string }[]
   }
+  checkCtl(
+    rules: readonly Rule[],
+    graph: WorkflowGraph,
+  ): {
+    report: {
+      graph: { nodes: number; edges: number; conventions: readonly string[] }
+      results: readonly {
+        ruleId: string
+        formula: string
+        quantification: 'universal' | 'existential'
+        status: 'holds' | 'fails'
+        witness?: CtlPath
+        counterexample?: CtlPath
+      }[]
+    }
+    warnings: readonly string[]
+  }
+  containsExistential(formula: Rule['formula']): boolean
+}
+
+type CtlPath = { kind: 'path'; nodes: string[] } | { kind: 'lasso'; stem: string[]; cycle: string[] }
+
+/** The slice of the Mastra adapter the binary reaches for, only when a quantified rule needs a graph extracted. */
+type MastraModule = {
+  extractWorkflowGraph(
+    workflow: { stepGraph?: readonly unknown[]; id?: string },
+    options?: { onWarning?: (warning: string) => void },
+  ): WorkflowGraph
 }
 
 /**
@@ -133,8 +162,16 @@ async function loadAnalyze(): Promise<AnalyzeModule> {
   }
 }
 
-/** A workflow module is loaded for its declared graph alone; anything exporting one will do. */
-async function loadWorkflow(path: string): Promise<{ stepGraph?: readonly unknown[]; id?: string }> {
+type LoadedWorkflow =
+  | { form: 'declaration'; workflow: { stepGraph?: readonly unknown[]; id?: string } }
+  | { form: 'graph'; graph: WorkflowGraph }
+
+/**
+ * A workflow module is loaded for its structure alone. Two shapes are accepted: a committed workflow (or anything exposing
+ * its `stepGraph` declaration), and a hand-written graph of nodes, edges, and an initial node — the seam that lets a
+ * quantified rule set be checked with no workflow engine installed at all.
+ */
+async function loadWorkflow(path: string): Promise<LoadedWorkflow> {
   const { pathToFileURL } = await import('node:url')
   const { resolve } = await import('node:path')
   let namespace: Record<string, unknown>
@@ -144,12 +181,44 @@ async function loadWorkflow(path: string): Promise<{ stepGraph?: readonly unknow
     throw new ConfigError(`${path}: ${error instanceof Error ? error.message : String(error)}`)
   }
 
-  const candidates = [namespace['workflow'], namespace['default'], ...Object.values(namespace)]
-  const found = candidates.find(
+  const candidates = [namespace['workflow'], namespace['graph'], namespace['default'], ...Object.values(namespace)]
+
+  const declared = candidates.find(
     (value) => typeof value === 'object' && value !== null && Array.isArray((value as { stepGraph?: unknown }).stepGraph),
   )
-  if (found === undefined) throw new ConfigError(`${path} exports no workflow with a step graph`)
-  return found as { stepGraph?: readonly unknown[]; id?: string }
+  if (declared !== undefined) {
+    return { form: 'declaration', workflow: declared as { stepGraph?: readonly unknown[]; id?: string } }
+  }
+
+  const graphish = candidates.find(
+    (value) =>
+      typeof value === 'object' &&
+      value !== null &&
+      Array.isArray((value as { nodes?: unknown }).nodes) &&
+      Array.isArray((value as { edges?: unknown }).edges) &&
+      typeof (value as { initial?: unknown }).initial === 'string',
+  ) as WorkflowGraph | undefined
+  if (graphish !== undefined) {
+    return {
+      form: 'graph',
+      graph: graphFromDescription({ nodes: graphish.nodes, edges: graphish.edges, initial: graphish.initial }),
+    }
+  }
+
+  throw new ConfigError(`${path} exports no workflow with a step graph, and no graph of nodes, edges, and an initial node`)
+}
+
+/** Reaches the Mastra adapter only when a quantified rule needs a graph extracted from a committed workflow. */
+async function loadMastra(): Promise<MastraModule> {
+  try {
+    return (await import(MASTRA)) as MastraModule
+  } catch (error) {
+    throw new ConfigError(
+      `${MASTRA} is not installed, so a workflow cannot be extracted into a graph. Install it, or export a graph of ` +
+        `nodes, edges, and an initial node from the workflow module instead. ` +
+        `(${error instanceof Error ? error.message : String(error)})`,
+    )
+  }
 }
 
 function traceLines(events: readonly TraceEvent[]): string[] {
@@ -243,19 +312,111 @@ export async function analyze(argv: readonly string[]): Promise<CheckResult> {
       return done(lines, false)
     }
 
-    const workflow = await loadWorkflow(options.workflow as string)
-    const report = ltl.verify(spec, workflow)
-    lines.push(
-      `ltl analyze verify — ${spec.rules.length} rules over ${report.paths} declared step ${
-        report.paths === 1 ? 'order' : 'orders'
-      }${report.truncated ? ' (enumeration was capped)' : ''}`,
-      '',
-    )
-    for (const finding of report.findings) lines.push(`  ${finding.status.padEnd(12)} ${finding.message}`)
-    return done(lines, report.findings.some((finding) => finding.status === 'violated'))
+    return await verify(spec, options, ltl, lines)
   } catch (error) {
     return { stdout: '', stderr: `ltl analyze: ${(error as Error).message}\n`, code: 2 }
   }
+}
+
+const EXISTENTIAL_NOTE = 'existential — the structure permits it; runtime conditions may still prevent it'
+const UNIVERSAL_OVER_EXISTENTIAL_NOTE =
+  'universal over an existential — holds on the model; runtime conditions may still gate individual paths'
+
+function pathLine(artifact: CtlPath): string {
+  if (artifact.kind === 'path') return artifact.nodes.join(' -> ')
+  return `${artifact.stem.join(' -> ')} … (${artifact.cycle.join(' -> ')} loops)`
+}
+
+/**
+ * Verification dispatches per rule by fragment: monitorable rules walk every declared step order through the engine, and
+ * quantified rules take the CTL path over the extracted graph. Universal verdicts are sound over the model; existential
+ * verdicts are possibilistic, and the output says so in one line per result that rests on one. Warnings — the parallel-arm
+ * modeling note included — go to stderr and never touch the exit code.
+ */
+async function verify(
+  spec: MonitorSpec,
+  options: AnalyzeOptions,
+  ltl: AnalyzeModule,
+  lines: string[],
+): Promise<CheckResult> {
+  const quantified = spec.rules.filter((rule) => containsQuantifier(rule.formula))
+  const monitorable = spec.rules.filter((rule) => !containsQuantifier(rule.formula))
+  const loaded = await loadWorkflow(options.workflow as string)
+  const warnings: string[] = []
+
+  let linear: ReturnType<AnalyzeModule['verify']> | undefined
+  if (monitorable.length > 0) {
+    if (loaded.form !== 'declaration') {
+      throw new ConfigError(
+        'linear rules verify against a declared workflow, but the module exports only a graph; point --workflow at the workflow itself',
+      )
+    }
+    linear = ltl.verify({ ...spec, rules: monitorable }, loaded.workflow)
+  }
+
+  let ctl: ReturnType<AnalyzeModule['checkCtl']>['report'] | undefined
+  if (quantified.length > 0) {
+    const graph =
+      loaded.form === 'graph'
+        ? loaded.graph
+        : (await loadMastra()).extractWorkflowGraph(loaded.workflow, {
+            onWarning: (warning) => warnings.push(warning),
+          })
+    const checked = ltl.checkCtl(quantified, graph)
+    ctl = checked.report
+    warnings.push(...checked.warnings)
+  }
+
+  const scope =
+    linear === undefined
+      ? 'the workflow graph'
+      : `${linear.paths} declared step ${linear.paths === 1 ? 'order' : 'orders'}${linear.truncated ? ' (enumeration was capped)' : ''}`
+  lines.push(`ltl analyze verify — ${spec.rules.length} rules over ${scope}`, '')
+
+  if (linear !== undefined) {
+    for (const finding of linear.findings) lines.push(`  ${finding.status.padEnd(12)} ${finding.message}`)
+  }
+
+  if (ctl !== undefined) {
+    if (linear !== undefined) lines.push('')
+    lines.push(`  ctl — ${ctl.graph.nodes} nodes, ${ctl.graph.edges} edges (${ctl.graph.conventions.join(', ')})`)
+    for (const result of ctl.results) {
+      lines.push(`  ${result.status.padEnd(12)} ${result.ruleId}  ${result.formula}`)
+      // The possibilistic labels qualify what a *holding* verdict is worth on an over-approximated model; a failing row
+      // speaks through its counterexample instead.
+      const rule = quantified.find((candidate) => candidate.id === result.ruleId)
+      const existentialInside = rule !== undefined && ltl.containsExistential(rule.formula)
+      if (result.status === 'holds' && result.quantification === 'existential') {
+        lines.push(`               ${EXISTENTIAL_NOTE}`)
+      } else if (result.status === 'holds' && existentialInside) {
+        lines.push(`               ${UNIVERSAL_OVER_EXISTENTIAL_NOTE}`)
+      }
+      if (result.counterexample !== undefined) {
+        lines.push(`               counterexample: ${pathLine(result.counterexample)}`)
+      } else if (result.witness !== undefined) {
+        lines.push(`               witness: ${pathLine(result.witness)}`)
+      }
+    }
+  }
+
+  if (options.out !== undefined) {
+    const report = {
+      formatVersion: FORMAT_VERSION,
+      ...(linear === undefined ? {} : { verify: linear }),
+      ...(ctl === undefined ? {} : { ctl }),
+    }
+    writeFileSync(options.out, `${JSON.stringify(report, null, 2)}\n`)
+    lines.push('', `  wrote ${options.out}`)
+  }
+
+  const failed =
+    (linear?.findings.some((finding) => finding.status === 'violated') ?? false) ||
+    (ctl?.results.some((result) => result.status === 'fails') ?? false)
+
+  const result = done(lines, failed)
+  return warnings.length === 0
+    ? result
+    : { ...result, stderr: warnings.map((warning) => `warning: ${warning}\n`).join('') }
 }
 
 function done(lines: readonly string[], found: boolean): CheckResult {

@@ -180,6 +180,85 @@ describe('verify', () => {
   }, 60_000)
 })
 
+describe('verify over the branching-time fragment', () => {
+  const CTL_RULES = join(FIXTURES, 'ctl-rules.ts')
+  const BRANCHING = join(FIXTURES, 'branching-workflow.ts')
+  const GRAPH_ONLY = join(FIXTURES, 'graph-only.ts')
+
+  it('dispatches quantified rules to the graph, fails the build, and shows the counterexample', async () => {
+    const result = await analyze('verify', CTL_RULES, BRANCHING)
+
+    expect(result.code).toBe(1)
+    expect(result.stdout).toContain('holds        R1')
+    expect(result.stdout).toContain('fails        R2')
+    expect(result.stdout).toContain('holds        R3')
+    expect(result.stdout).toContain('counterexample: intake -> riskCheck -> n2 -> escalate')
+    expect(result.stdout).toContain('7 nodes, 8 edges (terminal-self-loop)')
+    // The linear rule still verifies over the declared orders alongside.
+    expect(result.stdout).toContain('L1')
+  }, 60_000)
+
+  it('labels what rests on an existential, in one line per result', async () => {
+    const result = await analyze('verify', CTL_RULES, BRANCHING)
+    const universalNote = 'universal over an existential — holds on the model; runtime conditions may still gate individual paths'
+    expect(result.stdout.split(universalNote)).toHaveLength(3) // R1 and R3 hold on an inner EF; failing R2 speaks through its counterexample
+  }, 60_000)
+
+  it('writes the report with its ctl section, stamped like everything else', async () => {
+    const out = join(workspace, 'verify-report.json')
+    const result = await analyze('verify', CTL_RULES, BRANCHING, '--out', out)
+    expect(result.code).toBe(1)
+
+    const report = JSON.parse(readFileSync(out, 'utf8')) as {
+      formatVersion: number
+      ctl: {
+        graph: { nodes: number; edges: number; conventions: string[] }
+        results: { ruleId: string; formula: string; quantification: string; status: string; counterexample?: unknown }[]
+      }
+    }
+    expect(report.formatVersion).toBe(1)
+    expect(report.ctl.graph).toEqual({ nodes: 7, edges: 8, conventions: ['terminal-self-loop'] })
+    expect(report.ctl.results.map((entry) => [entry.ruleId, entry.status])).toEqual([
+      ['R1', 'holds'],
+      ['R2', 'fails'],
+      ['R3', 'holds'],
+    ])
+    expect(report.ctl.results.every((entry) => entry.quantification === 'universal')).toBe(true)
+    expect(report.ctl.results[1]?.counterexample).toEqual({
+      kind: 'path',
+      nodes: ['intake', 'riskCheck', 'n2', 'escalate'],
+    })
+  }, 60_000)
+
+  it('checks quantified rules against an exported graph with no adapter involved', async () => {
+    const result = await analyze('verify', CTL_RULES, GRAPH_ONLY)
+    // The linear rule cannot verify against a bare graph, and the error says where to point instead.
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain('exports only a graph')
+  }, 60_000)
+
+  it('surfaces modeling warnings on stderr without touching the exit code', async () => {
+    const result = await analyze('verify', CTL_RULES, BRANCHING)
+    expect(result.stderr).toBe('')
+
+    const parallel = join(workspace, 'parallel-workflow.mjs')
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(
+      parallel,
+      'export const workflow = { id: "par", stepGraph: [' +
+        '{ type: "step", step: { id: "intake" } },' +
+        '{ type: "parallel", steps: [{ type: "step", step: { id: "audit" } }, { type: "step", step: { id: "archive" } }] },' +
+        '{ type: "step", step: { id: "notify" } }] }\n',
+    )
+    const warned = await analyze('verify', CTL_RULES, parallel)
+    expect(warned.stderr).toContain('parallel arms are modeled as sibling regions')
+    // Neither escalate nor riskCheck exists here, so every rule holds vacuously (the empty-label warnings say so);
+    // the point is that a run full of warnings still exits clean.
+    expect(warned.stderr).toContain('names no step in the graph')
+    expect(warned.code).toBe(0)
+  }, 60_000)
+})
+
 describe('usage', () => {
   it('lists the analyses and says what they need', async () => {
     const usage = (await run(['--help'])).stdout

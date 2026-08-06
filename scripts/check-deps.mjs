@@ -39,10 +39,13 @@ const POLICY = {
     externalImports: [CORE, MASTRA],
     dynamicImports: [],
   },
+  // The binary owns no adapter and no solver; it reaches each by dynamic import exactly when a command needs it — the
+  // analysis package for `ltl analyze`, and the Mastra adapter only to extract a committed workflow's graph for
+  // quantified rules. Static imports of either remain forbidden.
   'packages/cli': {
     runtime: [CORE],
     externalImports: [CORE],
-    dynamicImports: [ANALYZE],
+    dynamicImports: [ANALYZE, MASTRA_PKG],
   },
   // The solver is a dependency of this package and of nothing else, and it may only be reached by dynamic import: it is
   // never on the runtime path, and a project that only guards runs should not pay for a megabyte of wasm it will not call.

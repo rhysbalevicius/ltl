@@ -27,7 +27,8 @@ Options:
 Analyses (require @rhysbalevicius/ltl-analyze):
   vacuity           Rules that pass for the wrong reasons
   consistency       Whether the rules can all hold at once
-  verify            Rules against every step order a workflow declares
+  verify            Rules against every step order a workflow declares;
+                    quantified (CTL) rules against its extracted graph
   witness           The shortest trace that breaks one rule
 
 Exit codes:
