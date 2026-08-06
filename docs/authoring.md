@@ -2,6 +2,8 @@
 
 A rule is an id, a description, a formula, and optionally a mode. Everything below builds the formula.
 
+If the operators are unfamiliar, they are [linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic)'s, and [why that is worth borrowing](../README.md#why-temporal-logic) is a few paragraphs in the README. This page is the reference.
+
 ```ts
 import type { Rule } from '@rhysbalevicius/ltl-core'
 
