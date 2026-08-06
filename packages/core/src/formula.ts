@@ -23,6 +23,24 @@ export type Next = { kind: 'next'; operand: Formula }
 /** Bounded liveness. `within` is required at Layer 1: an implicit bound would silently change what violates. */
 export type Eventually = { kind: 'eventually'; operand: Formula; within: number }
 
+/** The CTL path quantifiers, in surface form. */
+export type CtlOp = 'AX' | 'EX' | 'AF' | 'EF' | 'AG' | 'EG' | 'AU' | 'EU'
+
+export type CtlUnaryOp = 'AX' | 'EX' | 'AF' | 'EF' | 'AG' | 'EG'
+export type CtlBinaryOp = 'AU' | 'EU'
+
+/**
+ * A path-quantified subformula — the branching-time fragment.
+ *
+ * The node stores the surface operator the author wrote, because printing fidelity requires it: `AG` prints as `AG`, not as
+ * its negation-normal expansion. Normalization to the checking basis happens in the analysis package, never here. A monitor
+ * has exactly one future — the one that happened — so these nodes are rejected at monitor construction and evaluated only
+ * against a workflow graph, where every future the declaration permits is present to quantify over.
+ */
+export type Quantified =
+  | { kind: 'quantified'; op: CtlUnaryOp; sub: Formula }
+  | { kind: 'quantified'; op: CtlBinaryOp; left: Formula; right: Formula }
+
 export type Formula =
   | Atom
   | Not
@@ -36,5 +54,6 @@ export type Formula =
   | Since
   | Next
   | Eventually
+  | Quantified
 
 export type FormulaKind = Formula['kind']

@@ -1,10 +1,11 @@
+import { CTL } from './ctl.js'
 import { ValidationError } from './errors.js'
 import type { ValidationIssue } from './errors.js'
-import type { Formula } from './formula.js'
+import type { CtlBinaryOp, CtlUnaryOp, Formula } from './formula.js'
 import { LTL } from './ltl.js'
 import type { Matcher } from './matcher.js'
 import { parseMatcher, TRACE_EVENT_KINDS, validateMatcher } from './matcher.js'
-import { FORMULA_KINDS, UNBOUNDED_LIVENESS_MESSAGE } from './wellformed.js'
+import { CTL_BINARY_OPS, CTL_UNARY_OPS, FORMULA_KINDS, UNBOUNDED_LIVENESS_MESSAGE } from './wellformed.js'
 
 export type AtomJson = { kind: 'atom'; matcher: Matcher }
 export type FormulaJson =
@@ -14,6 +15,8 @@ export type FormulaJson =
   | { kind: 'implies'; antecedent: FormulaJson; consequent: FormulaJson }
   | { kind: 'since'; left: FormulaJson; right: FormulaJson }
   | { kind: 'eventually'; operand: FormulaJson; within: number }
+  | { kind: 'quantified'; op: CtlUnaryOp; sub: FormulaJson }
+  | { kind: 'quantified'; op: CtlBinaryOp; left: FormulaJson; right: FormulaJson }
 
 const UNARY_KINDS = ['not', 'always', 'prev', 'once', 'historically', 'next'] as const
 
@@ -184,6 +187,49 @@ export const formulaSchema = {
   },
 } as const
 
+/**
+ * The full authoring schema: everything `formulaSchema` accepts plus the CTL path quantifiers.
+ *
+ * `formulaSchema` keeps its name and meaning — the monitorable fragment, what `createMonitor` and LLM rule drafting accept.
+ * This schema is the superset for the analyze surface, where quantified rules are evaluated against a workflow graph. The
+ * subset relation (every `formulaSchema`-valid document validates here) is asserted by a property test.
+ */
+export const fullFormulaSchema = (() => {
+  const schema = JSON.parse(JSON.stringify(formulaSchema)) as {
+    $id: string
+    title: string
+    description: string
+    $defs: { formula: { oneOf: Record<string, unknown>[] } }
+  }
+  schema.$id = 'https://github.com/rhysbalevicius/ltl/schema/formula-full.json'
+  schema.title = 'ltl formula, full fragment'
+  schema.description = 'A temporal property over trace events, including the CTL path quantifiers evaluated against a workflow graph.'
+  schema.$defs.formula.oneOf.push(
+    {
+      type: 'object',
+      properties: {
+        kind: { const: 'quantified' },
+        op: { enum: [...CTL_UNARY_OPS] },
+        sub: { $ref: '#/$defs/formula' },
+      },
+      required: ['kind', 'op', 'sub'],
+      additionalProperties: false,
+    },
+    {
+      type: 'object',
+      properties: {
+        kind: { const: 'quantified' },
+        op: { enum: [...CTL_BINARY_OPS] },
+        left: { $ref: '#/$defs/formula' },
+        right: { $ref: '#/$defs/formula' },
+      },
+      required: ['kind', 'op', 'left', 'right'],
+      additionalProperties: false,
+    },
+  )
+  return schema as Record<string, unknown>
+})()
+
 /** Strips the compiled predicates, leaving the wire form. Throws when a rule was written with the custom-predicate escape hatch. */
 export function formulaToJSON(formula: Formula, path = 'formula'): FormulaJson {
   switch (formula.kind) {
@@ -230,6 +276,15 @@ export function formulaToJSON(formula: Formula, path = 'formula'): FormulaJson {
         operand: formulaToJSON(formula.operand, `${path}.operand`),
         within: formula.within,
       }
+    case 'quantified':
+      return 'sub' in formula
+        ? { kind: 'quantified', op: formula.op, sub: formulaToJSON(formula.sub, `${path}.sub`) }
+        : {
+            kind: 'quantified',
+            op: formula.op,
+            left: formulaToJSON(formula.left, `${path}.left`),
+            right: formulaToJSON(formula.right, `${path}.right`),
+          }
   }
 }
 
@@ -311,6 +366,22 @@ export function parseFormula(value: unknown, path = 'formula'): Formula {
       const left = child(value, 'left', path)
       const right = child(value, 'right', path)
       return at(path, () => LTL.since(left, right))
+    }
+    case 'quantified': {
+      const op = value['op']
+      if ((CTL_UNARY_OPS as readonly string[]).includes(op as string)) {
+        const sub = child(value, 'sub', path)
+        return at(path, () => CTL[op as CtlUnaryOp](sub))
+      }
+      if ((CTL_BINARY_OPS as readonly string[]).includes(op as string)) {
+        const left = child(value, 'left', path)
+        const right = child(value, 'right', path)
+        return at(path, () => CTL[op as CtlBinaryOp](left, right))
+      }
+      reject(
+        `${path}.op`,
+        `unknown path quantifier ${JSON.stringify(op)}; expected one of ${[...CTL_UNARY_OPS, ...CTL_BINARY_OPS].join(', ')}`,
+      )
     }
     default: {
       const operand = child(value, 'operand', path)

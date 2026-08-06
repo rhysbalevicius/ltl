@@ -23,6 +23,9 @@ export type {
   Always,
   And,
   Atom,
+  CtlBinaryOp,
+  CtlOp,
+  CtlUnaryOp,
   Eventually,
   Formula,
   FormulaKind,
@@ -33,8 +36,14 @@ export type {
   Once,
   Or,
   Prev,
+  Quantified,
   Since,
 } from './formula.js'
+export { CTL } from './ctl.js'
+export type { ReachabilityOptions, StepRef } from './reachability.js'
+export { Reachability } from './reachability.js'
+export type { GraphDescription, GraphEdge, GraphNode, NodeId, WorkflowGraph } from './graph.js'
+export { graphFromDescription, TERMINAL_SELF_LOOP, withTerminalSelfLoops } from './graph.js'
 export type { AutomatonState, AutomatonVerdict, Program, RunOutcome, StepOutcome } from './automaton.js'
 export {
   compileFormula,
@@ -61,6 +70,9 @@ export { LTL } from './ltl.js'
 export {
   BOOLEAN_KINDS,
   containsAlways,
+  containsQuantifier,
+  CTL_BINARY_OPS,
+  CTL_UNARY_OPS,
   EXTREME_BOUND_THRESHOLD,
   firstFutureKind,
   FORMULA_KINDS,
@@ -68,6 +80,7 @@ export {
   isPastDefinite,
   lintRules,
   PAST_KINDS,
+  QUANTIFIER_MESSAGE,
   subformulas,
   validateFormula,
   validateRules,
@@ -75,7 +88,7 @@ export {
 export type { AbsenceOptions, PatternScope, ResponseOptions } from './patterns.js'
 export { DEFAULT_WITHIN, Patterns } from './patterns.js'
 export type { AtomJson, FormulaJson } from './schema.js'
-export { formulaSchema, formulaToJSON, parseFormula } from './schema.js'
+export { formulaSchema, formulaToJSON, fullFormulaSchema, parseFormula } from './schema.js'
 export type { PresetOptions, RespondWithinOptions, ToolRef } from './presets.js'
 export { Presets } from './presets.js'
 export type { Rule } from './rule.js'

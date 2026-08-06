@@ -128,6 +128,21 @@ function build(formula: Formula, outer: number, path: string, start: number, spa
         ' S ',
         frame,
       )
+    case 'quantified': {
+      if (!('sub' in formula)) {
+        const lead = `${formula.op === 'AU' ? 'A' : 'E'}[`
+        const left = build(formula.left, 0, `${path}.left`, start + lead.length, spans)
+        const right = build(formula.right, 0, `${path}.right`, start + lead.length + left.length + ' U '.length, spans)
+        return record(formula, frame, `${lead}${left} U ${right}]`)
+      }
+      // Quantifiers chain without parentheses over an atom or another unary quantifier, so `AG EF p` reads as written;
+      // anything with internal structure keeps its parentheses, so `AG(p -> EF q)` reads as written too.
+      const sub = formula.sub
+      const bare = sub.kind === 'atom' || (sub.kind === 'quantified' && sub.op !== 'AU' && sub.op !== 'EU')
+      const lead = bare ? `${formula.op} ` : `${formula.op}(`
+      const inner = build(sub, 0, `${path}.sub`, start + lead.length, spans)
+      return record(formula, frame, bare ? `${lead}${inner}` : `${lead}${inner})`)
+    }
   }
 }
 

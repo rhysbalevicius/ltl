@@ -16,7 +16,11 @@ export const FORMULA_KINDS: readonly FormulaKind[] = [
   'since',
   'next',
   'eventually',
+  'quantified',
 ]
+
+export const CTL_UNARY_OPS = ['AX', 'EX', 'AF', 'EF', 'AG', 'EG'] as const
+export const CTL_BINARY_OPS = ['AU', 'EU'] as const
 
 export const BOOLEAN_KINDS: ReadonlySet<FormulaKind> = new Set<FormulaKind>([
   'not',
@@ -43,8 +47,15 @@ export const UNBOUNDED_LIVENESS_MESSAGE =
 export const NESTED_ALWAYS_MESSAGE =
   '`always` may only appear at the root of a rule formula — wrap the whole property rather than a part of it, since a nested `always` could never settle before the run ends'
 
+export const QUANTIFIER_MESSAGE =
+  "path quantifiers require a model of possible behaviors — run 'ltl analyze verify' against the workflow instead"
+
 export function futureOperatorMessage(outer: FormulaKind, inner: FormulaKind): string {
   return `\`${outer}\` may not contain the future operator \`${inner}\` — future operators may appear only under the boolean connectives not, and, or, and implies`
+}
+
+export function quantifierUnderTemporalMessage(outer: FormulaKind): string {
+  return `\`${outer}\` may not contain a path quantifier — quantified subformulas are state formulas over the workflow graph and may appear only under the boolean connectives not, and, or, and implies`
 }
 
 /** Direct children of a formula node, paired with the path segment that reaches them. */
@@ -73,6 +84,13 @@ export function children(formula: Formula): readonly (readonly [string, Formula]
         ['left', formula.left],
         ['right', formula.right],
       ]
+    case 'quantified':
+      return 'sub' in formula
+        ? [['sub', formula.sub]]
+        : [
+            ['left', formula.left],
+            ['right', formula.right],
+          ]
   }
 }
 
@@ -82,9 +100,9 @@ export function subformulas(formula: Formula): readonly Formula[] {
   return collected
 }
 
-/** True when the subtree contains no `next` or `eventually`, so it can be folded by the past recurrence alone. */
+/** True when the subtree contains no `next`, `eventually`, or path quantifier, so the past recurrence alone can fold it. */
 export function isPastDefinite(formula: Formula): boolean {
-  return !subformulas(formula).some((node) => FUTURE_KINDS.has(node.kind))
+  return !subformulas(formula).some((node) => FUTURE_KINDS.has(node.kind) || node.kind === 'quantified')
 }
 
 export function firstFutureKind(formula: Formula): FormulaKind | undefined {
@@ -93,6 +111,11 @@ export function firstFutureKind(formula: Formula): FormulaKind | undefined {
 
 export function containsAlways(formula: Formula): boolean {
   return subformulas(formula).some((node) => node.kind === 'always')
+}
+
+/** True when the subtree contains any CTL path quantifier — the fragment the monitor refuses and analyze evaluates. */
+export function containsQuantifier(formula: Formula): boolean {
+  return subformulas(formula).some((node) => node.kind === 'quantified')
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -145,6 +168,12 @@ export function validateFormula(value: unknown, path = 'formula', isRoot = true)
   }
 
   const formula = value as Formula
+
+  // A monitor observes exactly one future — the one that happened — so branching-time operators have nothing to quantify
+  // over at run time. The whole rule is refused with one precise message; the analyze path is where these formulas live.
+  if (formula.kind === 'quantified') {
+    return { issues: [{ path, message: QUANTIFIER_MESSAGE }], warnings }
+  }
 
   if (formula.kind === 'atom') {
     const prop = (value as { prop?: unknown }).prop

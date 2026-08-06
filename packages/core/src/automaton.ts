@@ -4,7 +4,7 @@ import type { TraceEvent } from './event.js'
 import type { Formula } from './formula.js'
 import type { Prop } from './proposition.js'
 import type { Leaning, VerdictStatus } from './verdict.js'
-import { isPastDefinite } from './wellformed.js'
+import { isPastDefinite, QUANTIFIER_MESSAGE } from './wellformed.js'
 
 export type RunOutcome = 'completed' | 'canceled' | 'errored'
 
@@ -180,6 +180,9 @@ export function compileFormula(formula: Formula): Program {
         )
       case 'always':
         return walk(source.operand, `${path}.operand`)
+      case 'quantified':
+        // Unreachable through createMonitor, which rejects quantified rules; guards direct callers of the compiler.
+        throw new ValidationError('formula', [{ path, message: QUANTIFIER_MESSAGE }])
     }
   }
 

@@ -20,6 +20,7 @@ import { compileMatcher, isProp } from './matcher.js'
 import type { Prop } from './proposition.js'
 import {
   containsAlways,
+  containsQuantifier,
   firstFutureKind,
   FORMULA_KINDS,
   FUTURE_KINDS,
@@ -27,6 +28,7 @@ import {
   PAST_KINDS,
   UNBOUNDED_LIVENESS_MESSAGE,
   futureOperatorMessage,
+  quantifierUnderTemporalMessage,
 } from './wellformed.js'
 
 /** Anything a combinator accepts in operand position: a formula, a serializable matcher, or a compiled proposition. */
@@ -47,6 +49,7 @@ const FORMULA_SHAPE: readonly string[] = [
   'consequent',
   'left',
   'right',
+  'sub',
 ]
 
 /**
@@ -72,7 +75,7 @@ export function atom(input: FormulaInput): Formula {
   return { kind: 'atom', prop: compileMatcher(matcher), matcher }
 }
 
-function operands(outer: FormulaKind, inputs: readonly FormulaInput[], labels: readonly string[]): Formula[] {
+export function operands(outer: FormulaKind, inputs: readonly FormulaInput[], labels: readonly string[]): Formula[] {
   return inputs.map((input, index) => {
     const path = labels[index] ?? `operands[${index}]`
     const formula = atom(input)
@@ -82,6 +85,9 @@ function operands(outer: FormulaKind, inputs: readonly FormulaInput[], labels: r
     if (PAST_KINDS.has(outer) || FUTURE_KINDS.has(outer)) {
       const inner = firstFutureKind(formula)
       if (inner !== undefined) reject(path, futureOperatorMessage(outer, inner))
+      // A quantified subformula is a state formula over the workflow graph; folding one into a linear operator's
+      // recurrence would need a value no single trace can supply, so the confinement mirrors the future-operator rule.
+      if (containsQuantifier(formula)) reject(path, quantifierUnderTemporalMessage(outer))
     }
 
     return formula
