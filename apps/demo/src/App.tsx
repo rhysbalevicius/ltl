@@ -2,7 +2,7 @@ import { ReactFlowProvider } from '@xyflow/react'
 import { IntegrationView, SourceView } from './Code.js'
 import { loadSource } from './source.js'
 import type { SourceIndex } from './source.js'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArtifactError } from './artifact.js'
 import { Graph } from './Graph.js'
 import { Inspector } from './Inspector.js'
@@ -21,6 +21,34 @@ import { Transport } from './Transport.js'
 
 const DEMO = 'demo'
 const FRAME_MS = 550
+
+/**
+ * Widths below which a panel costs more than it earns.
+ *
+ * Measured from what is left over rather than guessed: the two rails are 16rem each, so under `RAILS` the graph is left
+ * with less room than the definition it has to draw, and on a phone it was left with none at all. `BESIDE` is the same
+ * arithmetic for the single readout an embedded instance carries.
+ */
+const RAILS = 900
+const BESIDE = 640
+
+/** The demo's own width, which is what its layout depends on — not the window's, since it can be embedded in a column. */
+function useMeasuredWidth(): [React.RefObject<HTMLDivElement | null>, number] {
+  const frame = useRef<HTMLDivElement>(null)
+  const [width, setWidth] = useState(0)
+
+  useLayoutEffect(() => {
+    const element = frame.current
+    if (element === null) return
+    const measure = () => setWidth(element.clientWidth)
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+
+  return [frame, width]
+}
 
 export type DemoProps = {
   /** Artifact directory, resolved against the site's base. Defaults to the demo corpus. */
@@ -72,13 +100,20 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
   const [focusedRule, setFocusedRule] = useState<string | undefined>(undefined)
   const [pinnedRule, setPinnedRule] = useState<string | undefined>(undefined)
   const [picked, setPicked] = useState<string | undefined>(undefined)
-  const [rails, setRails] = useState(!compact)
+  const [frame, width] = useMeasuredWidth()
+  // Nothing is measured on the first pass, so start with the rails down: appearing is a cheaper mistake than reflowing.
+  const cramped = width < RAILS
+  const [rails, setRails] = useState(false)
   const [tab, setTab] = useState<'event' | 'definition' | 'guard'>('event')
   const [source, setSource] = useState<SourceIndex | undefined>(undefined)
   const [sourceProblem, setSourceProblem] = useState<string | undefined>(undefined)
 
   const health = useLiveHealth(!compact)
   const live = useLiveRun()
+
+  // Re-derived when the width crosses the threshold rather than on every resize, so a reader who opened the rails on a
+  // narrow screen keeps them until the screen stops being narrow.
+  useEffect(() => setRails(!compact && !cramped), [compact, cramped])
 
   useEffect(() => {
     if (compact) return
@@ -216,14 +251,14 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
   // An embedded instance sets its readout beside a definition that is taller than it is wide and below one that is not,
   // because the room a graph does not need in one axis is exactly the room the reading of it should take.
   const beside = useMemo(() => {
-    if (!compact || definition === undefined) return false
+    if (!compact || definition === undefined || width < BESIDE) return false
     const extent = extentOf(definition)
     return extent.height > extent.width
-  }, [compact, definition])
+  }, [compact, definition, width])
   const shown = compact ? 'event' : tab
 
   return (
-    <div className="ltl-demo flex h-full flex-col">
+    <div ref={frame} className="ltl-demo flex h-full flex-col">
       {compact ? (
         <header className="flex shrink-0 items-baseline gap-3 border-b border-edge px-3 py-1">
           <span className="silkscreen">ltl</span>
@@ -235,7 +270,7 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
           )}
         </header>
       ) : (
-      <header className="flex shrink-0 items-stretch gap-4 border-b border-edge px-4 py-2">
+      <header className="flex shrink-0 flex-wrap items-stretch gap-x-4 gap-y-1 border-b border-edge px-4 py-2">
         <div className="flex flex-col justify-center border-l-2 border-ink pl-3">
           <span className="silkscreen">ltl</span>
           <span className="text-read leading-tight">{definition?.label ?? corpus?.label ?? '—'}</span>
@@ -261,7 +296,7 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
             {rails ? 'hide panels' : 'show panels'}
           </button>
           )}
-          {compact ? null : (
+          {compact || cramped ? null : (
           <>
           <button
             type="button"
@@ -361,7 +396,9 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
                     beside
                       ? 'w-64 border-l'
                       : compact
-                        ? 'h-28 border-t'
+                        ? // Below rather than beside, the readout has to hold two columns in one narrow width, so it is
+                          // given the room a wrapped line actually takes rather than the room a wide one would have.
+                          `${width < BESIDE ? 'h-40' : 'h-28'} border-t`
                         : `border-t transition-[height] ${tab === 'event' ? 'h-40' : 'h-80'}`
                   }`}
                 >

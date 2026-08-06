@@ -41,7 +41,7 @@ export function Transport({ session, lanes, seq, playing, onSeq, onPlay }: Trans
       : `${((event.ts - session.events[0].ts) / 1000).toFixed(0)}s`
 
   return (
-    <div className="flex shrink-0 items-center gap-3 border-t border-edge bg-panel px-4 py-2">
+    <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2 border-t border-edge bg-panel px-4 py-2">
       <div className="flex items-center gap-1">
         <button type="button" className={CONTROL} onClick={() => onSeq(0)} disabled={seq === 0}>
           ⏮
@@ -65,7 +65,7 @@ export function Transport({ session, lanes, seq, playing, onSeq, onPlay }: Trans
         </button>
       </div>
 
-      <div className="flex min-w-0 flex-1 items-end gap-[2px]">
+      <div className="flex min-w-[9rem] flex-1 items-end gap-[2px]">
         {ticks.map((tick) => (
           <button
             key={tick.seq}

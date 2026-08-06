@@ -19,7 +19,7 @@ const { run, seq, height = 560, caption } = Astro.props
     top margin on any element that follows another, which reaches all the way into React Flow's internals and shifts every
     node down by a rem from where the graph placed it.
   -->
-  <div class="stage not-content" style={`height:${height}px`}>
+  <div class="stage not-content" style={`--stage: ${height}px`}>
     <Demo client:only="react" run={run} seq={seq} compact />
   </div>
   {caption && <figcaption>{caption}</figcaption>}
@@ -33,6 +33,20 @@ const { run, seq, height = 560, caption } = Astro.props
   .stage {
     border: 1px solid var(--sl-color-gray-5);
     overflow: hidden;
+    height: var(--stage);
+  }
+
+  /*
+   * Taller where it is narrower, which is the opposite of what a fixed height gives you.
+   *
+   * Stacked into one column the readout needs roughly a third more room, and taking that from a graph that is already the
+   * narrowest it will ever be leaves neither of them legible. The page scrolls on a phone, so the height is the one part
+   * of the budget that is not actually scarce.
+   */
+  @media (max-width: 50em) {
+    .stage {
+      height: calc(var(--stage) + 120px);
+    }
   }
 
   figcaption {
