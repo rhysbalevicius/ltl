@@ -9,14 +9,13 @@ import type { Rule, RunOutcome, TraceEvent, VerdictEvent } from '@rhysbalevicius
 import { z } from 'zod'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
-  createJsonlRecorder,
   createTraceSource,
   guardedStepIds,
   guardWorkflow,
   observeRun,
-  readJsonlTrace,
   VIOLATION_KEY,
 } from '../src/index.js'
+import { createJsonlRecorder, readJsonlTrace } from '../src/testing.js'
 
 const workspace = mkdtempSync(join(tmpdir(), 'ltl-traces-'))
 

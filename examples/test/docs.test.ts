@@ -64,15 +64,15 @@ import type {
   VerdictEvent, VerdictStatus,
 } from '@rhysbalevicius/ltl-core'
 import {
-  createJsonlRecorder, createTraceSource, guardedStepIds, guardStep, guardTools, guardWorkflow,
+  createTraceSource, guardedStepIds, guardStep, guardTools, guardWorkflow,
   observeRun, payloadHash, policyFor, VIOLATION_KEY,
 } from '@rhysbalevicius/ltl-mastra'
 import type { Policy } from '@rhysbalevicius/ltl-mastra'
 
-declare const checkBalance: never
-declare const transferFunds: never
-declare const dropTable: never
-declare const treasuryWorkflow: { steps: Record<string, never>; createRun: () => Promise<never> }
+declare const queryMetrics: never
+declare const restartService: never
+declare const purgeLogs: never
+declare const incidentWorkflow: { steps: Record<string, never>; createRun: () => Promise<never> }
 declare const spec: MonitorSpec
 declare const SPEC: MonitorSpec
 declare const SEC_01: Rule
@@ -88,6 +88,10 @@ declare const detail: unknown
 declare const run: { start: (input: unknown) => Promise<{ status: string }>; resume: (input: unknown) => Promise<unknown> }
 declare const source: ReturnType<typeof createTraceSource>
 declare const allTools: Record<string, never>
+declare const events: readonly TraceEvent[]
+declare const logger: { warn: (message: string, fields: Record<string, unknown>) => void }
+declare const report: (decision: { action: Action; event: TraceEvent; verdicts: readonly VerdictEvent[] }) => void
+declare const expect: (value: unknown) => { toEqual: (other: unknown) => void }
 declare const f: Formula
 declare const g: Formula
 declare const consistency: (spec: MonitorSpec) => Promise<{ consistent: boolean; conflict?: readonly string[] }>

@@ -13,8 +13,6 @@ export type {
 export { guardedStepIds, guardStep, guardWorkflow, isGuardedStep, VIOLATION_KEY } from './guard-workflow.js'
 export type { ObserveRunOptions, RunObservation } from './observe.js'
 export { observeRun } from './observe.js'
-export type { JsonlRecorder, JsonlRecorderOptions } from './record.js'
-export { createJsonlRecorder, readJsonlTrace } from './record.js'
 export type { Policy, PolicyCtx, Violation, ViolationResult, ViolationSummary } from './policy.js'
 export {
   decide,

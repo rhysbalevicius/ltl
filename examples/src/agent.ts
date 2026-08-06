@@ -1,9 +1,9 @@
 import {
-  createJsonlRecorder,
   createTraceSource,
   guardTools,
   observeRun,
 } from '@rhysbalevicius/ltl-mastra'
+import { createJsonlRecorder } from '@rhysbalevicius/ltl-mastra/testing'
 import type { GuardDecision, ViolationResult } from '@rhysbalevicius/ltl-mastra'
 import { createMonitor } from '@rhysbalevicius/ltl-core'
 import type { MonitorSpec, RunOutcome, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'

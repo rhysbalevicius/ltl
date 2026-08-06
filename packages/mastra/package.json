@@ -1,7 +1,7 @@
 {
   "name": "@rhysbalevicius/ltl-mastra",
   "version": "0.1.0",
-  "description": "Mastra adapter for @rhysbalevicius/ltl-core: tool and workflow-step guards, run observation, and JSONL trace recording.",
+  "description": "Mastra adapter for @rhysbalevicius/ltl-core: tool and workflow-step guards, run observation, and trace capture for tests.",
   "license": "MIT",
   "type": "module",
   "author": "Rhys Balevicius",
@@ -32,6 +32,11 @@
       "ltl-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./testing": {
+      "ltl-source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "default": "./dist/testing.js"
     }
   },
   "types": "./dist/index.d.ts",

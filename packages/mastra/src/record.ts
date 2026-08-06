@@ -19,6 +19,10 @@ export interface JsonlRecorder {
 /**
  * Appends every committed event to one file per run, one JSON object per line.
  *
+ * This captures a fixture, and it belongs where a test runs rather than where an agent does — which is why it is reached
+ * through `@rhysbalevicius/ltl-mastra/testing` rather than from the guard's own entry. A deployment has no use for it: what a
+ * running system wants from this library is the verdict at the moment it is decided, not a file to read afterwards.
+ *
  * Append-on-commit rather than buffer-and-flush: a run that is killed mid-flight still leaves the prefix it got through, which
  * is exactly the case a trace is most wanted for.
  */

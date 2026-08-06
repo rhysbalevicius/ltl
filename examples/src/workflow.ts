@@ -4,13 +4,13 @@ import { createStep, createWorkflow } from '@mastra/core/workflows'
 import { createMonitor } from '@rhysbalevicius/ltl-core'
 import type { MonitorSpec, RunOutcome, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'
 import {
-  createJsonlRecorder,
   createTraceSource,
   guardedStepIds,
   guardWorkflow,
   observeRun,
   VIOLATION_KEY,
 } from '@rhysbalevicius/ltl-mastra'
+import { createJsonlRecorder } from '@rhysbalevicius/ltl-mastra/testing'
 import type { GuardDecision } from '@rhysbalevicius/ltl-mastra'
 import { z } from 'zod'
 import { createIncident } from './incident.js'

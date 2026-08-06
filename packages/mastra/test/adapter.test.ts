@@ -9,16 +9,15 @@ import type { TraceEvent } from '@rhysbalevicius/ltl-core'
 import { z } from 'zod'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
-  createJsonlRecorder,
   createTraceSource,
   guardedStepIds,
   guardStep,
   guardWorkflow,
   observeRun,
-  readJsonlTrace,
   VIOLATION_KEY,
   widenSchema,
 } from '../src/index.js'
+import { createJsonlRecorder, readJsonlTrace } from '../src/testing.js'
 
 const workspace = mkdtempSync(join(tmpdir(), 'ltl-adapter-'))
 
