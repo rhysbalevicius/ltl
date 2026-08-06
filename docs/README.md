@@ -2,10 +2,10 @@
 
 ## Using it
 
-- **[Quickstart](quickstart.md)** — five minutes from nothing to a rule that stops a transfer.
+- **[Quickstart](quickstart.md)** — five minutes from nothing to a rule that stops a restart.
+- **[Enforcement](enforcement.md)** — the four modes, the deny and suspend flows end to end, and where verdicts go in a deployment.
 - **[Writing rules](authoring.md)** — the three authoring layers, propositions and payload matchers, native checks, rules as data, lints.
-- **[Enforcement](enforcement.md)** — the four modes, and the deny and suspend flows end to end.
-- **[Checking traces in CI](ci.md)** — arguments, exit codes, and what `--strict` is for.
+- **[Verifying a rule set](ci.md)** — asserting in your own tests, the fixture corpus, arguments, exit codes, and what `--strict` is for.
 - **[Static analysis](analysis.md)** — vacuity, consistency, witness synthesis, and verification against a workflow declaration.
 - **[Artifact format](artifacts.md)** — the verdict stream and the summary, field by field.
 

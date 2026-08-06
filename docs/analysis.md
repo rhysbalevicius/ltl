@@ -29,7 +29,7 @@ Three different problems, reported as three different codes:
 | `never-fires` | Nothing the other rules allow can make its antecedent true. It holds vacuously — it is watching for something that cannot happen. |
 | `implied` | It cannot be broken by anything the other rules allow. It adds nothing. |
 
-Each is settled against the rest of the set, because a rule lives in a rule set. A rule forbidding `dropTable` outright makes any rule about *what must precede a dropTable* vacuous, and that is worth knowing before someone trusts it.
+Each is settled against the rest of the set, because a rule lives in a rule set. A rule forbidding `purgeLogs` outright makes any rule about *what must precede a purgeLogs* vacuous, and that is worth knowing before someone trusts it.
 
 ### consistency — whether the rules can hold together
 
@@ -43,7 +43,7 @@ Answers no by naming the smallest group that cannot co-exist, found by dropping 
 $ ltl analyze witness rules.ts SEC-01
 
   2 events break SEC-01 while every other rule holds:
-      0  tool.call transferFunds
+      0  tool.call restartService
       1  tool.result
 ```
 
@@ -58,7 +58,7 @@ ltl analyze verify rules.ts --workflow workflow.ts
 ```
 
 ```
-  violated     STEP-01 is broken by the step order gatherBalance → transferFunds → checkBalance → settle
+  violated     STEP-01 is broken by the step order ingestAlert → restartService → queryMetrics → closeIncident
   out-of-scope SEC-01 depends on tool.call, which a declaration does not determine; monitor it at run time
 ```
 

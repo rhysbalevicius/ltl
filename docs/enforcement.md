@@ -25,7 +25,7 @@ When one event breaks several rules at once, the strictest mode wins — `abort`
 
 ```ts
 const monitor = createMonitor({ rules: [SEC_01] })
-const tools = guardTools(monitor, { checkBalance, transferFunds })
+const tools = guardTools(monitor, { queryMetrics, restartService })
 ```
 
 `guardTools` returns the same tools with their `execute` wrapped. The originals are untouched, and each wrapper keeps its tool's class, id, description, and schemas, so anything holding one cannot tell the difference.
@@ -45,21 +45,21 @@ That is right — the call never happened, and a budget that counted refused wor
 ## deny, end to end
 
 ```ts
-const SEC_01 = Presets.requireBefore('transferFunds', 'checkBalance', { mode: 'deny' })
+const SEC_01 = Presets.requireBefore('restartService', 'queryMetrics', { mode: 'deny' })
 ```
 
-The agent reaches for the transfer. The guard refuses and returns this in place of the tool's output:
+The agent reaches for the restart. The guard refuses and returns this in place of the tool's output:
 
 ```json
 {
   "blocked": true,
-  "message": "blocked by SEC-01: transferFunds may not run before checkBalance has returned",
+  "message": "blocked by SEC-01: restartService may not run before queryMetrics has returned",
   "violations": [
     {
       "ruleId": "SEC-01",
-      "description": "transferFunds may not run before checkBalance has returned",
+      "description": "restartService may not run before queryMetrics has returned",
       "seq": 0,
-      "subformula": "O toolResult(checkBalance)"
+      "subformula": "O toolResult(queryMetrics)"
     }
   ]
 }
@@ -72,8 +72,8 @@ On a workflow step, `deny` bails the run instead of returning the object, becaus
 ## suspend, end to end
 
 ```ts
-const HITL_01 = Presets.requireHumanBefore(P.stepStart('transferFunds'), { mode: 'suspend' })
-const workflow = guardWorkflow(monitor, treasuryWorkflow)
+const HITL_01 = Presets.requireHumanBefore(P.stepStart('restartService'), { mode: 'suspend' })
+const workflow = guardWorkflow(monitor, incidentWorkflow)
 ```
 
 `guardWorkflow` rewrites both the step map and the execution graph. A committed workflow holds direct step references in that graph, so replacing the map alone would leave the engine running the originals.
@@ -91,7 +91,7 @@ A human is shown the message and answers:
 
 ```ts
 await run.resume({
-  step: 'transferFunds',
+  step: 'restartService',
   resumeData: { [VIOLATION_KEY]: detail, proceed: true },
 })
 ```
@@ -119,9 +119,13 @@ A policy receives the violations and a context carrying the candidate event, the
 
 A policy that throws fails closed. The guard reports the decision as an abort and rethrows: a policy backend that is unreachable is not evidence that a call is safe.
 
-## Recording
+## Capturing a fixture
+
+A run worth keeping is captured to disk and checked later, which is a test-time concern rather than a deployment one — so the recorder is reached through `@rhysbalevicius/ltl-mastra/testing` and never enters the path a running system loads.
 
 ```ts
+import { createJsonlRecorder } from '@rhysbalevicius/ltl-mastra/testing'
+
 const recorder = createJsonlRecorder({ dir: 'traces', runId: source.runId })
 const tools = guardTools(monitor, allTools, { source, onEvent: recorder.record })
 observeRun(monitor, run, { guardedSteps: guardedStepIds(workflow), onEvent: recorder.record })

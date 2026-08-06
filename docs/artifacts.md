@@ -7,7 +7,7 @@
 One JSON object per line: the full verdict stream for one trace, in the order the monitor produced it.
 
 ```json
-{"runId":"run-violating","seq":0,"rule":{"id":"SEC-01","description":"transferFunds requires a prior approval in this run"},"status":"violated","mode":"suspend","cause":{"event":{"runId":"run-violating","seq":0,"ts":1754400000000,"kind":"tool.call","name":"transferFunds","payload":{"amount":5000}},"subformula":"O toolResult(approve)"}}
+{"runId":"run-violating","seq":0,"rule":{"id":"SEC-01","description":"restartService requires a prior approval in this run"},"status":"violated","mode":"suspend","cause":{"event":{"runId":"run-violating","seq":0,"ts":1754400000000,"kind":"tool.call","name":"restartService","payload":{"amount":5000}},"subformula":"O toolResult(approve)"}}
 ```
 
 ```ts

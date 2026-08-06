@@ -9,15 +9,6 @@ const rule = Presets.requireBefore('restartService', 'queryMetrics', { mode: 'de
 
 That one rule refuses the call at the interception point and hands the agent the reason, catches the same thing in CI over recorded traces, and lights up the step it stopped in [the demo][demo]. Nothing is restated in three places.
 
-## Why temporal logic
-
-Most rules worth writing are about *order*, not about one event — metrics read before a restart, no edit after publish, a reply within k steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that: `G` at every point, `O` at some earlier point, `F<=k` within the next k events.
-
-- **Safety — nothing bad happens.** Broken at one identifiable event, and that event is the one before the side effect. This is the family `deny` and `suspend` can stop.
-- **Liveness — something good eventually happens.** No finite trace refutes it, so every `eventually` here carries a bound: run the clock out and it is a violation, get killed before the deadline and it is `unresolved`.
-
-Either has to be checked while the agent runs, because the order of its actions is the output, not the source.
-
 ## Quickstart
 
 ```
@@ -44,20 +35,18 @@ Put it in front of the tools your agent already has:
 
 ```ts
 import { createMonitor } from '@rhysbalevicius/ltl-core'
-import { createJsonlRecorder, createTraceSource, guardTools } from '@rhysbalevicius/ltl-mastra'
+import { createTraceSource, guardTools } from '@rhysbalevicius/ltl-mastra'
 
 const monitor = createMonitor(SPEC)
 const source = createTraceSource({ runId: 'run-1' })
-const recorder = createJsonlRecorder({ dir: 'traces', runId: 'run-1' })
 
-const guarded = guardTools(monitor, { queryMetrics, restartService, purgeLogs }, { source, onEvent: recorder.record })
+const guarded = guardTools(monitor, { queryMetrics, restartService, purgeLogs }, {
+  source,
+  onDecision: (decision) => logger.warn('ltl', decision),
+})
 ```
 
-`SEC-01` now refuses a restart the agent cannot justify and returns the reason as the tool's result, so the model reads it and does the missing work. Then check the recordings on every build:
-
-```
-npx ltl check traces/ --rules rules.ts
-```
+`SEC-01` now refuses a restart the agent cannot justify and returns the reason as the tool's result, so the model reads it and does the missing work. `onDecision` fires once per interception — including for the calls that were refused and therefore never happened — which is where a deployment's verdicts belong.
 
 The [quickstart](docs/quickstart.md) walks the same path with the output at each step.
 
@@ -105,8 +94,19 @@ const tools = guardTools(monitor, { queryMetrics, restartService })
 const workflow = guardWorkflow(monitor, incidentWorkflow)
 
 const run = await workflow.createRun()
-observeRun(monitor, run, { guardedSteps: guardedStepIds(workflow), onEvent: recorder.record })
+observeRun(monitor, run, { guardedSteps: guardedStepIds(workflow), onFinish: report })
 ```
+
+`observeRun` fills what the guards cannot see — the boundaries of unguarded steps and the run's own ending — and `onFinish` is where end-of-run resolution arrives, which is the only place `unresolved` can come from.
+
+## Why temporal logic
+
+Most rules worth writing are about *order*, not about one event — metrics read before a restart, no edit after publish, a reply within k steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that: `G` at every point, `O` at some earlier point, `F<=k` within the next k events.
+
+- **Safety — nothing bad happens.** Broken at one identifiable event, and that event is the one before the side effect. This is the family `deny` and `suspend` above can stop.
+- **Liveness — something good eventually happens.** No finite trace refutes it, so every `eventually` here carries a bound: run the clock out and it is a violation, get killed before the deadline and it is `unresolved`.
+
+Either has to be checked while the agent runs, because the order of its actions is the output, not the source.
 
 ## Static analysis
 
@@ -123,7 +123,15 @@ ltl analyze verify rules.ts --workflow workflow.ts
 
 Every trace these produce is replayed through the engine before it is reported. A mistake in the encoding becomes a refusal rather than a wrong answer, which is what lets the analysis say "this rule can never fire" and be believed.
 
-## CI
+## Verifying a rule set
+
+The property is code, so the first place to check it is the test suite you already have. `checkTrace` folds the same monitor over a list of events and hands back the verdicts, with no file and no binary in the way:
+
+```ts
+expect(checkTrace(SPEC, events).filter((verdict) => verdict.status === 'violated')).toEqual([])
+```
+
+`ltl check` is for what outlives one test: a corpus of runs committed beside the rules, re-checked whenever the rules change. It answers a question about the rules rather than about a run — does this edit still catch what it caught, and still pass what it passed — which is why its traces are fixtures and why the recorder that captures them lives under `@rhysbalevicius/ltl-mastra/testing` rather than beside the guard. A deployment has no use for it: what a running system wants is the verdict at the moment it is decided, and `onDecision` is where that arrives.
 
 `ltl check` is lenient by default: an obligation a killed run left open surfaces as `unresolved` in the summary but does not fail the build, because a run that simply stopped is not evidence that a property broke. `--strict` promotes it.
 

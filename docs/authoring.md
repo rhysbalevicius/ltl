@@ -9,8 +9,8 @@ import type { Rule } from '@rhysbalevicius/ltl-core'
 
 const SEC_01: Rule = {
   id: 'SEC-01',
-  description: 'transferFunds may not run before checkBalance has returned',
-  formula: LTL.always(LTL.implies(P.toolCall('transferFunds'), LTL.once(P.toolResult('checkBalance')))),
+  description: 'restartService may not run before queryMetrics has returned',
+  formula: LTL.always(LTL.implies(P.toolCall('restartService'), LTL.once(P.toolResult('queryMetrics')))),
   mode: 'deny',
 }
 ```
@@ -22,11 +22,11 @@ There are three ways to write that formula and they produce the same AST. Layer 
 Named in English, for people who have never met temporal logic. Each returns a complete `Rule` with a generated id you can override.
 
 ```ts
-Presets.requireBefore('transferFunds', 'approve')
-// G(toolCall(transferFunds) -> O toolResult(approve))
+Presets.requireBefore('restartService', 'approve')
+// G(toolCall(restartService) -> O toolResult(approve))
 
-Presets.requireHumanBefore('transferFunds')
-// G(toolCall(transferFunds) -> O runResume)
+Presets.requireHumanBefore('restartService')
+// G(toolCall(restartService) -> O runResume)
 
 Presets.neverAfter('publish', 'edit')
 // G(O toolCall(publish) -> !toolCall(edit))
@@ -40,25 +40,25 @@ Presets.respondWithin('fetch', 'fetch', { within: 3 })
 Where the default reading is not what you mean, pass a proposition instead of a name:
 
 ```ts
-Presets.requireHumanBefore(P.stepStart('transferFunds'))
-// G(stepStart(transferFunds) -> O runResume)
+Presets.requireHumanBefore(P.stepStart('restartService'))
+// G(stepStart(restartService) -> O runResume)
 ```
 
-Generated ids are stable and readable — `PRESET/require-before/transferFunds`, `PRESET/never-after/publish-edit` — so a rule you never named still says what it is in a report. Pass `{ id }` to choose your own.
+Generated ids are stable and readable — `PRESET/require-before/restartService`, `PRESET/never-after/publish-edit` — so a rule you never named still says what it is in a report. Pass `{ id }` to choose your own.
 
 ## Layer 2 — patterns
 
 The Dwyer specification patterns, which is the vocabulary the specification literature uses.
 
 ```ts
-Patterns.absence(P.toolCall('dropTable'))
-// G(!toolCall(dropTable))
+Patterns.absence(P.toolCall('purgeLogs'))
+// G(!toolCall(purgeLogs))
 
-Patterns.absence(P.toolCall('dropTable'), { scope: { after: P.toolCall('publish') } })
-// G(O toolCall(publish) -> !toolCall(dropTable))
+Patterns.absence(P.toolCall('purgeLogs'), { scope: { after: P.toolCall('publish') } })
+// G(O toolCall(publish) -> !toolCall(purgeLogs))
 
-Patterns.precedence(P.toolResult('approve'), P.toolCall('transfer'))
-// G(toolCall(transfer) -> O toolResult(approve))
+Patterns.precedence(P.toolResult('approve'), P.toolCall('deploy'))
+// G(toolCall(deploy) -> O toolResult(approve))
 
 Patterns.response(P.toolCall(), P.toolResult(), { within: 4 })
 // G(toolCall -> F<=4 toolResult)
@@ -97,10 +97,10 @@ Three structural rules are enforced at construction, and each throws a `Validati
 `P` builds the matcher for an event.
 
 ```ts
-P.toolCall('transferFunds')
+P.toolCall('restartService')
 P.toolResult('search')
-P.stepStart('gatherBalance')
-P.stepFinish('gatherBalance')
+P.stepStart('runDiagnostics')
+P.stepFinish('runDiagnostics')
 P.runSuspend()
 P.runResume()
 P.runFinish()
@@ -112,8 +112,8 @@ Every one takes an optional name and an optional payload. Omitting the name matc
 Payload fields are matched with a small, total vocabulary:
 
 ```ts
-P.toolCall('transferFunds', { amount: P.gt(1000) })
-// toolCall(transferFunds, amount > 1000)
+P.toolCall('restartService', { amount: P.gt(1000) })
+// toolCall(restartService, amount > 1000)
 ```
 
 | Operator | Matches |
@@ -124,7 +124,7 @@ P.toolCall('transferFunds', { amount: P.gt(1000) })
 | `P.matches(pattern, flags)` | The field is a string the expression matches. `g` and `y` are refused: they carry state between calls. |
 | `P.exists()` | The field is present, whatever it holds. |
 
-Field paths are dotted, so `{ 'account.id': P.eq('acct-1') }` reads into a nested payload. A missing field, a payload that is not an object, or a value of the wrong type all read as "does not match" rather than throwing.
+Field paths are dotted, so `{ 'service.id': P.eq('checkout-api') }` reads into a nested payload. A missing field, a payload that is not an object, or a value of the wrong type all read as "does not match" rather than throwing.
 
 ### When a matcher is not enough
 
