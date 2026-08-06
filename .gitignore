@@ -11,3 +11,6 @@ examples/.docs-check/
 # Working notes and the issue backlog: excluded here rather than only in a local exclude file,
 # so a fresh clone behaves the same way this checkout does.
 docs/internal/
+
+# Review evidence: repro scripts and the findings report, deliberately outside the shipped suite.
+review/

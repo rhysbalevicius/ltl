@@ -29,6 +29,10 @@ Everything is one function:
 
 State is immutable and the transition is pure. That is what lets a guard ask "what would this mean?" before deciding whether to let it happen.
 
+Committed state is partitioned by `runId`. Every event advances the state of its own run and no other, so one monitor can stand in front of interleaved runs without an approval in one satisfying a prerequisite in another — the verdicts always carried the run they belong to, and the state agrees with them. `peek` judges a candidate against its own run's history, `finish(outcome, runId)` resolves one run while `finish(outcome)` resolves every run the monitor has seen, and `release(runId)` drops a finished run's state so a long-lived guard stays bounded. The one obligation this places on adapters: events that belong together must carry the same `runId`, which is exactly what sharing one trace source between a guard and an observer achieves.
+
+A proposition predicate that throws does not take the run down. The throwing proposition reads as "does not match" — the same answer a matcher gives a payload it cannot read — and the throw is reported through the monitor's `onPredicateError` hook so telemetry can say the rule is broken rather than merely quiet. The hook is telemetry: it may fire during `peek` as well as `step`, and its own errors are swallowed.
+
 ## Two kinds of subformula
 
 A formula compiles into a flat array of nodes, and each node is one of two things.

@@ -57,6 +57,8 @@ The shape to copy is `packages/mastra`. Four pieces:
 
 **A trace source.** Numbers and timestamps the events of one run. Builders draft an event at the current position without advancing; `commit` advances. That split is what makes refusal free.
 
+The `runId` a source stamps is load-bearing: the monitor partitions its state by it, so events that belong to the same run must carry the same id or they will be judged against separate histories. Sharing one source between a tool guard, a workflow guard, and an observer is how they agree — and it is also what keeps the sequence numbering dense across all three.
+
 **A tool guard.** Wrap the framework's tool-execution function. Draft the candidate, `peek`, decide, commit only on `observe`, run the body, commit the result. Serialise that critical section per monitor — two concurrent calls must not each judge state the other changed. Keep the wrapper indistinguishable from the original: same prototype, same id, same schemas.
 
 **A step guard,** if the framework has workflows. Same shape, plus the framework's own suspension primitive for `suspend`, so a pause is as durable as any other pause. Notice when a step suspends for its own reasons — it has not finished, and it must not announce a second start when it resumes.

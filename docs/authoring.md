@@ -134,6 +134,8 @@ P.custom('overLimit', (event) => event.kind === 'tool.call' && (event.payload as
 
 A custom predicate is arbitrary code. It works everywhere a matcher does, with two consequences: the rule cannot be serialized to JSON, and static analysis treats it as opaque. Both are reported rather than silent — the artifact manifest carries the printed form without the serialized one, and `ltl analyze` says the rule is out of scope.
 
+A predicate that throws reads as "does not match", exactly as a matcher reads a payload it cannot interpret, so a broken rule degrades its own proposition instead of crashing the run it was meant to guard. Pass `onPredicateError` to `createMonitor` to hear about it: the hook receives the error, the rule id, and the event, and is the difference between a rule that is quiet and one you know is broken.
+
 ## Native checks
 
 Counting and repetition are not temporal-logic properties; expressing "at most eight calls" as a formula means eight nested operators. They are separate primitives that join the same rule set and are reported identically.

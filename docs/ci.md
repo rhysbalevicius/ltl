@@ -34,6 +34,8 @@ That is the lenient default: `unresolved` appears in the summary and in the coun
 
 A trace declares otherwise by carrying its own `run.finish`; the status inside it decides the outcome, so a run that genuinely failed or was cancelled is read as such.
 
+Two shapes of imperfect recording are read the way the recorder writes them. A run killed mid-append leaves half an object on its final line: the check drops that tail and reads the prefix, which is the evidence the trace exists to preserve — a bad line anywhere earlier is real corruption and still refuses the file as a configuration error. And a trace with no events at all resolved nothing, so its cells read `unresolved`: surfaced in the summary, passing by default, failing under `--strict` like any other run that left no verdict.
+
 ## What a failure looks like
 
 ```

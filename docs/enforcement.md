@@ -98,6 +98,8 @@ await run.resume({
 
 `proceed: true` runs the step and commits its start event, so the trace records that a human authorised a violation rather than hiding it. `proceed: false` bails the run with the rule ids that stopped it — the step never starts, and nothing it would have done happens.
 
+One honest caveat about restarts: the *suspension* is durable because the engine snapshots it, but the monitor's own state lives in memory, so a process that resumes a run it did not start is monitoring against an empty history. The human decision is still honored — that path reads the resume payload, not the monitor — but a rule satisfied by something before the restart is satisfied no longer. When that matters, replay the run's recorded JSONL through `monitor.step` before resuming, which rebuilds exactly the state the old process held.
+
 A step that suspends for its own reasons is unaffected: the guard notices the body reached for `suspend`, records a pause rather than a finish, and does not announce a second start when it resumes.
 
 ## Policies
