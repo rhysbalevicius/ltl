@@ -1,0 +1,312 @@
+import { ReactFlowProvider } from '@xyflow/react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ArtifactError } from './artifact.js'
+import { Graph } from './Graph.js'
+import { Inspector } from './Inspector.js'
+import { useLiveHealth, useLiveRun } from './live.js'
+import { directoryFromSearch, hashFor, loadCorpus, routeFromHash } from './load.js'
+import type { Corpus, ViewRoute } from './load.js'
+import { Rules } from './Rules.js'
+import { Runs } from './Runs.js'
+import { runStateAt } from './runState.js'
+import type { Session } from './session.js'
+import { definitionOf, ScenarioError } from './scenario.js'
+import { lanesForSession } from './status.js'
+import { nodesNamedBy } from './subjects.js'
+import { Transport } from './Transport.js'
+
+const DEMO = 'demo'
+const FRAME_MS = 550
+
+function messageOf(error: unknown): string {
+  if (error instanceof ArtifactError || error instanceof ScenarioError) return error.message
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** A recorded run, assembled into the same shape a live one arrives in. */
+function replaySession(corpus: Corpus, runId: string): Session | undefined {
+  const entry = corpus.scenarios.runs.find((run) => run.id === runId)
+  const trace = corpus.traces.find((candidate) => candidate.entry.id === runId)
+  if (entry === undefined || trace === undefined) return undefined
+  return {
+    mode: 'replay',
+    runId,
+    definitionId: entry.definition,
+    description: entry.description,
+    events: trace.events ?? [],
+    verdicts: trace.verdicts,
+    refusals: entry.refused,
+    status: 'done',
+    outcome: trace.entry.outcome,
+  }
+}
+
+export function App() {
+  const [corpus, setCorpus] = useState<Corpus | undefined>(undefined)
+  const [problem, setProblem] = useState<string | undefined>(undefined)
+  const [route, setRoute] = useState<ViewRoute>(() => routeFromHash(window.location.hash))
+  const [seq, setSeq] = useState(0)
+  const [playing, setPlaying] = useState(false)
+  const [focusedRule, setFocusedRule] = useState<string | undefined>(undefined)
+  const [pinnedRule, setPinnedRule] = useState<string | undefined>(undefined)
+  const [picked, setPicked] = useState<string | undefined>(undefined)
+  const [rails, setRails] = useState(true)
+
+  const health = useLiveHealth()
+  const live = useLiveRun()
+
+  useEffect(() => {
+    const onHash = () => setRoute(routeFromHash(window.location.hash))
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+
+  useEffect(() => {
+    loadCorpus(directoryFromSearch(window.location.search) ?? DEMO)
+      .then(setCorpus)
+      .catch((error: unknown) => setProblem(messageOf(error)))
+  }, [])
+
+  const go = useCallback((next: ViewRoute) => {
+    window.location.hash = hashFor(next)
+    setRoute(next)
+  }, [])
+
+  const session: Session | undefined = useMemo(() => {
+    if (route.mode === 'live') return live.session
+    if (corpus === undefined) return undefined
+    const runId = route.run ?? corpus.scenarios.runs[0]?.id
+    return runId === undefined ? undefined : replaySession(corpus, runId)
+  }, [corpus, live.session, route])
+
+  const definition = useMemo(
+    () =>
+      corpus === undefined || session === undefined ? undefined : definitionOf(corpus.scenarios, session.definitionId),
+    [corpus, session],
+  )
+
+  const lastSeq = Math.max(0, (session?.events.length ?? 0) - 1)
+
+  // A replay opens on the moment worth looking at; a live run stays at its own leading edge.
+  useEffect(() => {
+    if (session === undefined) return
+    if (session.mode === 'live') {
+      setSeq(Math.max(0, session.events.length - 1))
+      return
+    }
+    const cause = session.verdicts.find((verdict) => verdict.cause !== undefined)
+    setSeq(cause?.seq ?? 0)
+    setPlaying(false)
+  }, [session?.mode, session?.runId, session?.events.length])
+
+  useEffect(() => {
+    if (!playing) return
+    if (seq >= lastSeq) {
+      setPlaying(false)
+      return
+    }
+    const timer = window.setTimeout(() => setSeq((current) => Math.min(lastSeq, current + 1)), FRAME_MS)
+    return () => window.clearTimeout(timer)
+  }, [lastSeq, playing, seq])
+
+  const move = useCallback(
+    (delta: number) => setSeq((current) => Math.min(lastSeq, Math.max(0, current + delta))),
+    [lastSeq],
+  )
+
+  useEffect(() => {
+    const onKey = (nativeEvent: KeyboardEvent) => {
+      if (nativeEvent.key === 'ArrowRight') move(1)
+      else if (nativeEvent.key === 'ArrowLeft') move(-1)
+      else if (nativeEvent.key === 'Home') setSeq(0)
+      else if (nativeEvent.key === 'End') setSeq(lastSeq)
+      else if (nativeEvent.key === ' ') setPlaying((current) => !current)
+      else return
+      nativeEvent.preventDefault()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [lastSeq, move])
+
+  const rules = corpus?.summary.rules ?? []
+  const lanes = useMemo(
+    () => (session === undefined ? [] : lanesForSession(rules, session)),
+    [rules, session],
+  )
+
+  const state = useMemo(
+    () =>
+      definition === undefined || session === undefined
+        ? undefined
+        : runStateAt(definition, session.events, session.refusals, seq),
+    [definition, seq, session],
+  )
+
+  const flagged = useMemo(() => {
+    const byNode = new Map<string, string[]>()
+    if (definition === undefined) return byNode
+    for (const [index, lane] of lanes.entries()) {
+      const cause = lane.cause
+      const entry = rules[index]
+      if (cause === undefined || entry === undefined || cause.seq > seq) continue
+      for (const nodeId of nodesNamedBy(definition, entry)) {
+        const named = cause.cause?.event.name
+        if (named !== undefined) {
+          const node = definition.nodes.find((candidate) => candidate.id === nodeId)
+          if (node?.stepId !== named && node?.toolId !== named) continue
+        }
+        byNode.set(nodeId, [...(byNode.get(nodeId) ?? []), entry.id])
+      }
+    }
+    return byNode
+  }, [definition, lanes, rules, seq])
+
+  const spotlight = useMemo(() => {
+    const ruleId = focusedRule ?? pinnedRule
+    if (definition === undefined || ruleId === undefined) return undefined
+    const entry = rules.find((rule) => rule.id === ruleId)
+    return entry === undefined ? undefined : nodesNamedBy(definition, entry)
+  }, [definition, focusedRule, pinnedRule, rules])
+
+  const focusNode = picked ?? state?.focus
+
+  return (
+    <div className="flex h-full flex-col">
+      <header className="flex shrink-0 items-stretch gap-4 border-b border-edge px-4 py-2">
+        <div className="flex flex-col justify-center border-l-2 border-ink pl-3">
+          <span className="silkscreen">ltl</span>
+          <span className="text-read leading-tight">{definition?.label ?? corpus?.label ?? '—'}</span>
+        </div>
+
+        {session !== undefined && (
+          <div className="flex min-w-0 flex-col justify-center gap-[2px]">
+            <span className="truncate text-title leading-none">{session.runId}</span>
+            <span className="silkscreen truncate">
+              {session.mode} · {session.events.length} events · {session.outcome ?? session.status}
+            </span>
+          </div>
+        )}
+
+        <nav className="ml-auto flex items-center gap-1">
+          <button
+            type="button"
+            className="silkscreen mr-3 border border-edge px-3 py-1 hover:text-ink"
+            title="give the graph the whole width"
+            onClick={() => setRails((current) => !current)}
+          >
+            {rails ? 'hide panels' : 'show panels'}
+          </button>
+          <button
+            type="button"
+            className={`silkscreen px-3 py-1 ${route.mode === 'replay' ? 'bg-ink text-panel' : 'hover:text-ink'}`}
+            onClick={() => go({ mode: 'replay', run: undefined })}
+          >
+            replay
+          </button>
+          {(corpus?.scenarios.definitions ?? []).map((candidate) => (
+            <button
+              key={candidate.id}
+              type="button"
+              className={`silkscreen px-3 py-1 disabled:opacity-30 ${
+                route.mode === 'live' && route.definition === candidate.id ? 'bg-ink text-panel' : 'hover:text-ink'
+              }`}
+              disabled={health?.live !== true}
+              title={health?.live === true ? `run ${candidate.label} against ${health.model ?? 'a model'}` : health?.reason}
+              onClick={() => {
+                go({ mode: 'live', definition: candidate.id })
+                live.start(candidate.id)
+              }}
+            >
+              live · {candidate.label}
+            </button>
+          ))}
+        </nav>
+      </header>
+
+      {problem !== undefined && (
+        <div className="shrink-0 border-b border-violated/40 bg-violated/10 px-4 py-2 text-read text-violated">
+          {problem}
+        </div>
+      )}
+
+      {health !== undefined && health.live !== true && route.mode === 'live' && (
+        <div className="shrink-0 border-b border-edge bg-rail px-4 py-2 text-read text-dim">{health.reason}</div>
+      )}
+
+      {corpus === undefined ? (
+        <div className="flex flex-1 items-center justify-center">
+          <p className="silkscreen">{problem === undefined ? 'loading artifacts' : 'no artifacts loaded'}</p>
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1">
+          {route.mode === 'replay' && rails && (
+            <Runs
+              summary={corpus.summary}
+              scenarios={corpus.scenarios}
+              {...(session === undefined ? {} : { selected: session.runId })}
+              onSelect={(runId) => {
+                setPicked(undefined)
+                go({ mode: 'replay', run: runId })
+              }}
+            />
+          )}
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            {definition === undefined || session === undefined || state === undefined ? (
+              <div className="flex flex-1 items-center justify-center">
+                <p className="silkscreen">
+                  {route.mode === 'live' ? 'no live run yet' : 'pick a run'}
+                </p>
+              </div>
+            ) : (
+              <>
+                <ReactFlowProvider key={`${session.runId}-${definition.id}`}>
+                  <Graph
+                    definition={definition}
+                    state={state}
+                    flagged={flagged}
+                    {...(spotlight === undefined ? {} : { spotlight })}
+                    onSelect={setPicked}
+                  />
+                </ReactFlowProvider>
+
+                <Transport
+                  session={session}
+                  lanes={lanes}
+                  seq={seq}
+                  playing={playing}
+                  onSeq={(next) => {
+                    setPicked(undefined)
+                    setSeq(Math.min(lastSeq, Math.max(0, next)))
+                  }}
+                  onPlay={setPlaying}
+                />
+
+                <Inspector
+                  definition={definition}
+                  session={session}
+                  seq={seq}
+                  {...(focusNode === undefined ? {} : { nodeId: focusNode })}
+                  {...(focusNode === undefined ? {} : { run: state.nodes.get(focusNode) })}
+                  {...(session.mode === 'live' ? { onAnswer: live.answer } : {})}
+                />
+              </>
+            )}
+          </div>
+
+          {rails && (
+          <Rules
+            rules={rules}
+            lanes={lanes}
+            seq={seq}
+            {...(focusedRule === undefined ? {} : { focused: focusedRule })}
+            {...(pinnedRule === undefined ? {} : { pinned: pinnedRule })}
+            onFocus={setFocusedRule}
+            onPin={setPinnedRule}
+          />
+          )}
+        </div>
+      )}
+    </div>
+  )
+}

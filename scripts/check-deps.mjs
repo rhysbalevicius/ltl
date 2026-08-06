@@ -17,7 +17,7 @@ const BUILTINS = new Set(builtinModules)
 const MASTRA = { label: 'Mastra', test: (p) => p === 'mastra' || p.startsWith('@mastra/') }
 const SOLVER = { label: 'z3', test: (p) => p === 'z3-solver' || p === 'z3' }
 const VIEWER = {
-  label: 'viewer-only UI',
+  label: 'demo-only UI',
   test: (p) =>
     p === 'react' ||
     p === 'react-dom' ||
@@ -54,7 +54,7 @@ const POLICY = {
     externalImports: [CORE],
     dynamicImports: [SOLVER],
   },
-  'apps/viewer': {
+  'apps/demo': {
     runtime: null,
     externalImports: null,
     dynamicImports: null,
@@ -77,7 +77,7 @@ const POLICY = {
 const CONFINED = [
   { family: MASTRA, owners: ['packages/mastra', 'examples'] },
   { family: SOLVER, owners: ['packages/analyze'] },
-  { family: VIEWER, owners: ['apps/viewer'] },
+  { family: VIEWER, owners: ['apps/demo'] },
 ]
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']

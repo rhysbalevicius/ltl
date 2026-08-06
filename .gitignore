@@ -5,7 +5,6 @@ coverage/
 .vite/
 .DS_Store
 *.log
-apps/viewer/public/demo/
 examples/.docs-check/
 
 # Working notes and the issue backlog: excluded here rather than only in a local exclude file,

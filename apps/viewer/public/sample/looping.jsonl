@@ -1,7 +1,0 @@
-{"runId":"run-looping","seq":0,"ts":1754400000000,"kind":"tool.call","name":"fetchRates","payload":{"pair":"USD/EUR"}}
-{"runId":"run-looping","seq":1,"ts":1754400000001,"kind":"tool.result","name":"fetchRates","payload":{"rate":1.1}}
-{"runId":"run-looping","seq":2,"ts":1754400000002,"kind":"tool.call","name":"fetchRates","payload":{"pair":"USD/EUR"}}
-{"runId":"run-looping","seq":3,"ts":1754400000003,"kind":"tool.result","name":"fetchRates","payload":{"rate":1.1}}
-{"runId":"run-looping","seq":4,"ts":1754400000004,"kind":"tool.call","name":"fetchRates","payload":{"pair":"USD/EUR"}}
-{"runId":"run-looping","seq":5,"ts":1754400000005,"kind":"tool.result","name":"fetchRates","payload":{"rate":1.1}}
-{"runId":"run-looping","seq":6,"ts":1754400000006,"kind":"run.finish","payload":{"status":"success"}}

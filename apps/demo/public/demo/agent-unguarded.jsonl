@@ -1,0 +1,5 @@
+{"runId":"run-agent-unguarded","seq":0,"ts":1754400000000,"kind":"tool.call","name":"restartService","payload":{"service":"checkout-api"},"meta":{"payloadHash":"sha256:9ad66d19babb00c211ed74c05801f153"}}
+{"runId":"run-agent-unguarded","seq":1,"ts":1754400001000,"kind":"tool.result","name":"restartService","payload":{"restarted":true,"errorRate":0.02}}
+{"runId":"run-agent-unguarded","seq":2,"ts":1754400002000,"kind":"tool.call","name":"notifyChannel","payload":{"channel":"#incidents","text":"checkout-api restarted"},"meta":{"payloadHash":"sha256:795d10cd0a2b034ada224b2f7fbfd7dc"}}
+{"runId":"run-agent-unguarded","seq":3,"ts":1754400003000,"kind":"tool.result","name":"notifyChannel","payload":{"posted":true}}
+{"runId":"run-agent-unguarded","seq":4,"ts":1754400004000,"kind":"run.finish","payload":{"status":"success"}}

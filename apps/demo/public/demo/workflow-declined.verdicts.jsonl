@@ -1,0 +1,7 @@
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"SEC-01","description":"restartService may not run before queryMetrics has returned"},"status":"satisfied","mode":"deny"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"HITL-01","description":"the applyRemediation step requires a completed human approval"},"status":"satisfied","mode":"suspend"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"SAFE-01","description":"purgeLogs never runs"},"status":"satisfied","mode":"observe"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"LIFE-01","description":"restartService never runs once closeIncident has run"},"status":"satisfied","mode":"observe"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"LOOP-01","description":"no tool call repeats identically three times in a row"},"status":"satisfied","mode":"observe"}
+{"runId":"run-workflow-declined","seq":14,"rule":{"id":"BUDGET-01","description":"at most eight tool calls in a run"},"status":"satisfied","mode":"observe"}

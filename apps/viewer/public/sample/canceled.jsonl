@@ -1,3 +1,0 @@
-{"runId":"run-canceled","seq":0,"ts":1754400000000,"kind":"tool.call","name":"approve"}
-{"runId":"run-canceled","seq":1,"ts":1754400000001,"kind":"tool.result","name":"approve","payload":{"approved":true}}
-{"runId":"run-canceled","seq":2,"ts":1754400000002,"kind":"tool.call","name":"transferFunds","payload":{"amount":5000}}

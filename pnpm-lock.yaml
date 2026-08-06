@@ -60,7 +60,7 @@ importers:
         specifier: 'catalog:'
         version: 5.9.3
 
-  apps/viewer:
+  apps/demo:
     dependencies:
       '@rhysbalevicius/ltl-cli':
         specifier: workspace:*

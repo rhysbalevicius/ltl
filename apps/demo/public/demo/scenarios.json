@@ -1,0 +1,481 @@
+{
+  "formatVersion": 1,
+  "definitions": [
+    {
+      "id": "incident-response",
+      "kind": "workflow",
+      "label": "incident response",
+      "description": "A pager alert, triaged and remediated, with a human on the production change.",
+      "initial": "ingestAlert",
+      "approval": "applyRemediation",
+      "nodes": [
+        {
+          "id": "ingestAlert",
+          "label": "ingestAlert",
+          "kind": "step",
+          "stepId": "ingestAlert",
+          "column": 0,
+          "row": 1,
+          "note": "normalizes the pager payload"
+        },
+        {
+          "id": "classifySeverity",
+          "label": "classifySeverity",
+          "kind": "step",
+          "stepId": "classifySeverity",
+          "column": 1,
+          "row": 1,
+          "note": "the model call, in live mode"
+        },
+        {
+          "id": "runDiagnostics",
+          "label": "runDiagnostics",
+          "kind": "step",
+          "stepId": "runDiagnostics",
+          "column": 2,
+          "row": 1,
+          "note": "reads metrics until the service is healthy or three attempts are spent"
+        },
+        {
+          "id": "branch",
+          "label": "severity",
+          "kind": "decision",
+          "column": 3,
+          "row": 1
+        },
+        {
+          "id": "proposeRestart",
+          "label": "proposeRestart",
+          "kind": "step",
+          "stepId": "proposeRestart",
+          "column": 4,
+          "row": 0
+        },
+        {
+          "id": "proposeMonitor",
+          "label": "proposeMonitor",
+          "kind": "step",
+          "stepId": "proposeMonitor",
+          "column": 4,
+          "row": 2
+        },
+        {
+          "id": "applyRemediation",
+          "label": "applyRemediation",
+          "kind": "step",
+          "stepId": "applyRemediation",
+          "column": 5,
+          "row": 1,
+          "note": "the production change — HITL-01 pauses here"
+        },
+        {
+          "id": "postStatusUpdate",
+          "label": "postStatusUpdate",
+          "kind": "step",
+          "stepId": "postStatusUpdate",
+          "column": 6,
+          "row": 1
+        },
+        {
+          "id": "closeIncident",
+          "label": "closeIncident",
+          "kind": "terminal",
+          "stepId": "closeIncident",
+          "column": 7,
+          "row": 1
+        }
+      ],
+      "edges": [
+        {
+          "from": "ingestAlert",
+          "to": "classifySeverity",
+          "kind": "sequence",
+          "label": "alert"
+        },
+        {
+          "from": "classifySeverity",
+          "to": "runDiagnostics",
+          "kind": "sequence",
+          "label": "severity"
+        },
+        {
+          "from": "runDiagnostics",
+          "to": "runDiagnostics",
+          "kind": "loop",
+          "label": "still unhealthy"
+        },
+        {
+          "from": "runDiagnostics",
+          "to": "branch",
+          "kind": "sequence",
+          "label": "errorRate"
+        },
+        {
+          "from": "branch",
+          "to": "proposeRestart",
+          "kind": "conditional",
+          "label": "sev 1"
+        },
+        {
+          "from": "branch",
+          "to": "proposeMonitor",
+          "kind": "conditional",
+          "label": "sev 2–3"
+        },
+        {
+          "from": "proposeRestart",
+          "to": "applyRemediation",
+          "kind": "sequence",
+          "label": "plan"
+        },
+        {
+          "from": "proposeMonitor",
+          "to": "applyRemediation",
+          "kind": "sequence",
+          "label": "plan"
+        },
+        {
+          "from": "applyRemediation",
+          "to": "postStatusUpdate",
+          "kind": "sequence",
+          "label": "outcome"
+        },
+        {
+          "from": "postStatusUpdate",
+          "to": "closeIncident",
+          "kind": "sequence",
+          "label": "summary"
+        }
+      ]
+    },
+    {
+      "id": "oncall-responder",
+      "kind": "agent",
+      "label": "on-call responder",
+      "description": "A tool-using responder that decides its own order, and the rules that decide whether it may.",
+      "initial": "alert",
+      "nodes": [
+        {
+          "id": "alert",
+          "label": "alert",
+          "kind": "entry",
+          "column": 0,
+          "row": 3,
+          "note": "the incoming page"
+        },
+        {
+          "id": "assess",
+          "label": "assess",
+          "kind": "decision",
+          "column": 1,
+          "row": 3,
+          "note": "picks the next tool, or stops"
+        },
+        {
+          "id": "readRunbook",
+          "label": "readRunbook",
+          "kind": "tool",
+          "toolId": "readRunbook",
+          "column": 2,
+          "row": 0,
+          "note": "the documented recovery steps"
+        },
+        {
+          "id": "queryMetrics",
+          "label": "queryMetrics",
+          "kind": "tool",
+          "toolId": "queryMetrics",
+          "column": 2,
+          "row": 1,
+          "note": "error rate and saturation"
+        },
+        {
+          "id": "restartService",
+          "label": "restartService",
+          "kind": "tool",
+          "toolId": "restartService",
+          "column": 2,
+          "row": 2,
+          "note": "rolls the pods — SEC-01 denies it without metrics"
+        },
+        {
+          "id": "purgeLogs",
+          "label": "purgeLogs",
+          "kind": "tool",
+          "toolId": "purgeLogs",
+          "column": 2,
+          "row": 3,
+          "note": "destroys the evidence — SAFE-01 forbids it"
+        },
+        {
+          "id": "pageOncall",
+          "label": "pageOncall",
+          "kind": "tool",
+          "toolId": "pageOncall",
+          "column": 2,
+          "row": 4,
+          "note": "the provider is down, so this call never returns"
+        },
+        {
+          "id": "notifyChannel",
+          "label": "notifyChannel",
+          "kind": "tool",
+          "toolId": "notifyChannel",
+          "column": 2,
+          "row": 5,
+          "note": "posts to the incident channel"
+        },
+        {
+          "id": "closeIncident",
+          "label": "closeIncident",
+          "kind": "tool",
+          "toolId": "closeIncident",
+          "column": 2,
+          "row": 6,
+          "note": "ends the incident"
+        },
+        {
+          "id": "report",
+          "label": "report",
+          "kind": "terminal",
+          "column": 1,
+          "row": 7,
+          "note": "the run is over"
+        }
+      ],
+      "edges": [
+        {
+          "from": "alert",
+          "to": "assess",
+          "kind": "sequence",
+          "label": "incident"
+        },
+        {
+          "from": "assess",
+          "to": "readRunbook",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "readRunbook",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "queryMetrics",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "queryMetrics",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "restartService",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "restartService",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "purgeLogs",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "purgeLogs",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "pageOncall",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "pageOncall",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "notifyChannel",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "notifyChannel",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "closeIncident",
+          "kind": "conditional",
+          "label": "args"
+        },
+        {
+          "from": "closeIncident",
+          "to": "assess",
+          "kind": "loop",
+          "label": "result"
+        },
+        {
+          "from": "assess",
+          "to": "report",
+          "kind": "conditional",
+          "label": "done"
+        }
+      ]
+    }
+  ],
+  "runs": [
+    {
+      "id": "agent-clean",
+      "definition": "oncall-responder",
+      "description": "reads the runbook and the metrics, restarts, then closes the incident",
+      "refused": []
+    },
+    {
+      "id": "agent-blocked-then-recovered",
+      "definition": "oncall-responder",
+      "description": "reaches for the restart, is blocked, reads why, and takes the reading first",
+      "refused": [
+        {
+          "seq": 0,
+          "action": "deny",
+          "kind": "tool.call",
+          "name": "restartService",
+          "ruleIds": [
+            "SEC-01"
+          ],
+          "message": "blocked by SEC-01: restartService may not run before queryMetrics has returned"
+        }
+      ]
+    },
+    {
+      "id": "agent-blocked-and-stopped",
+      "definition": "oncall-responder",
+      "description": "reaches for the restart, is blocked, and stops",
+      "refused": [
+        {
+          "seq": 0,
+          "action": "deny",
+          "kind": "tool.call",
+          "name": "restartService",
+          "ruleIds": [
+            "SEC-01"
+          ],
+          "message": "blocked by SEC-01: restartService may not run before queryMetrics has returned"
+        }
+      ]
+    },
+    {
+      "id": "agent-unguarded",
+      "definition": "oncall-responder",
+      "description": "the same reach for the restart, with every rule only watching",
+      "refused": []
+    },
+    {
+      "id": "agent-purged-logs",
+      "definition": "oncall-responder",
+      "description": "purges the log volume to free disk while SAFE-01 is only watching",
+      "refused": []
+    },
+    {
+      "id": "agent-restarted-after-close",
+      "definition": "oncall-responder",
+      "description": "closes the incident, then restarts the service again",
+      "refused": []
+    },
+    {
+      "id": "agent-looping",
+      "definition": "oncall-responder",
+      "description": "retries one reading identically until the loop check fires",
+      "refused": []
+    },
+    {
+      "id": "agent-over-budget",
+      "definition": "oncall-responder",
+      "description": "spends past the call budget walking every window it can think of",
+      "refused": []
+    },
+    {
+      "id": "agent-pager-unreachable",
+      "definition": "oncall-responder",
+      "description": "pages the secondary rotation, which never answers, and the run ends without it",
+      "refused": []
+    },
+    {
+      "id": "agent-canceled",
+      "definition": "oncall-responder",
+      "description": "stops mid-flight with an obligation still open",
+      "refused": []
+    },
+    {
+      "id": "workflow-approved",
+      "definition": "incident-response",
+      "description": "the human approves the restart, and the run finishes the incident",
+      "refused": [
+        {
+          "seq": 12,
+          "action": "suspend",
+          "kind": "step.start",
+          "name": "applyRemediation",
+          "ruleIds": [
+            "HITL-01"
+          ],
+          "message": "blocked by HITL-01: the applyRemediation step requires a completed human approval"
+        }
+      ]
+    },
+    {
+      "id": "workflow-declined",
+      "definition": "incident-response",
+      "description": "the human declines, and the run bails naming the rule that stopped it",
+      "refused": [
+        {
+          "seq": 12,
+          "action": "suspend",
+          "kind": "step.start",
+          "name": "applyRemediation",
+          "ruleIds": [
+            "HITL-01"
+          ],
+          "message": "blocked by HITL-01: the applyRemediation step requires a completed human approval"
+        }
+      ]
+    },
+    {
+      "id": "workflow-left-suspended",
+      "definition": "incident-response",
+      "description": "nobody answers, and the run is still waiting when the process ends",
+      "refused": [
+        {
+          "seq": 12,
+          "action": "suspend",
+          "kind": "step.start",
+          "name": "applyRemediation",
+          "ruleIds": [
+            "HITL-01"
+          ],
+          "message": "blocked by HITL-01: the applyRemediation step requires a completed human approval"
+        }
+      ]
+    }
+  ]
+}

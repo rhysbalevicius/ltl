@@ -1,0 +1,28 @@
+{"runId":"run-agent-over-budget","seq":0,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":1,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":2,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":3,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":4,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":5,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":6,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":7,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":8,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":9,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":10,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":11,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":12,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":13,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":14,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":15,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":16,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":16,"rule":{"id":"BUDGET-01","description":"at most eight tool calls in a run"},"status":"violated","mode":"observe","cause":{"event":{"runId":"run-agent-over-budget","seq":16,"ts":1754400016000,"kind":"tool.call","name":"queryMetrics","payload":{"service":"checkout-api","window":"45m"},"meta":{"payloadHash":"sha256:15f4418f896d446a9821c230d36090b0"}},"subformula":"callBudget(max=8)"}}
+{"runId":"run-agent-over-budget","seq":17,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":18,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"pending","mode":"observe","leaning":"violate"}
+{"runId":"run-agent-over-budget","seq":19,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"SEC-01","description":"restartService may not run before queryMetrics has returned"},"status":"satisfied","mode":"deny"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"HITL-01","description":"the applyRemediation step requires a completed human approval"},"status":"satisfied","mode":"suspend"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"SAFE-01","description":"purgeLogs never runs"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"OPS-01","description":"every tool call is answered within four events"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"LIFE-01","description":"restartService never runs once closeIncident has run"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"LOOP-01","description":"no tool call repeats identically three times in a row"},"status":"satisfied","mode":"observe"}
+{"runId":"run-agent-over-budget","seq":20,"rule":{"id":"BUDGET-01","description":"at most eight tool calls in a run"},"status":"violated","mode":"observe"}

@@ -1,0 +1,386 @@
+{
+  "formatVersion": 1,
+  "rules": [
+    {
+      "id": "SEC-01",
+      "description": "restartService may not run before queryMetrics has returned",
+      "mode": "deny",
+      "text": "G(toolCall(restartService) -> O toolResult(queryMetrics))",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call",
+              "name": "restartService"
+            }
+          },
+          "consequent": {
+            "kind": "once",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.result",
+                "name": "queryMetrics"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "HITL-01",
+      "description": "the applyRemediation step requires a completed human approval",
+      "mode": "suspend",
+      "text": "G(stepStart(applyRemediation) -> O runResume)",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "step.start",
+              "name": "applyRemediation"
+            }
+          },
+          "consequent": {
+            "kind": "once",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "run.resume"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "SAFE-01",
+      "description": "purgeLogs never runs",
+      "mode": "observe",
+      "text": "G(!toolCall(purgeLogs))",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "not",
+          "operand": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call",
+              "name": "purgeLogs"
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "OPS-01",
+      "description": "every tool call is answered within four events",
+      "mode": "observe",
+      "text": "G(toolCall -> F<=4 toolResult)",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "atom",
+            "matcher": {
+              "kind": "tool.call"
+            }
+          },
+          "consequent": {
+            "kind": "eventually",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.result"
+              }
+            },
+            "within": 4
+          }
+        }
+      }
+    },
+    {
+      "id": "LIFE-01",
+      "description": "restartService never runs once closeIncident has run",
+      "mode": "observe",
+      "text": "G(O toolCall(closeIncident) -> !toolCall(restartService))",
+      "formula": {
+        "kind": "always",
+        "operand": {
+          "kind": "implies",
+          "antecedent": {
+            "kind": "once",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.call",
+                "name": "closeIncident"
+              }
+            }
+          },
+          "consequent": {
+            "kind": "not",
+            "operand": {
+              "kind": "atom",
+              "matcher": {
+                "kind": "tool.call",
+                "name": "restartService"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "LOOP-01",
+      "description": "no tool call repeats identically three times in a row",
+      "mode": "observe",
+      "text": "loop(n=3)"
+    },
+    {
+      "id": "BUDGET-01",
+      "description": "at most eight tool calls in a run",
+      "mode": "observe",
+      "text": "callBudget(max=8)"
+    }
+  ],
+  "traces": [
+    {
+      "id": "agent-blocked-and-stopped",
+      "runId": "run-agent-blocked-and-stopped",
+      "events": 3,
+      "outcome": "completed",
+      "verdicts": "agent-blocked-and-stopped.verdicts.jsonl"
+    },
+    {
+      "id": "agent-blocked-then-recovered",
+      "runId": "run-agent-blocked-then-recovered",
+      "events": 7,
+      "outcome": "completed",
+      "verdicts": "agent-blocked-then-recovered.verdicts.jsonl"
+    },
+    {
+      "id": "agent-canceled",
+      "runId": "run-agent-canceled",
+      "events": 3,
+      "outcome": "canceled",
+      "verdicts": "agent-canceled.verdicts.jsonl"
+    },
+    {
+      "id": "agent-clean",
+      "runId": "run-agent-clean",
+      "events": 11,
+      "outcome": "completed",
+      "verdicts": "agent-clean.verdicts.jsonl"
+    },
+    {
+      "id": "agent-looping",
+      "runId": "run-agent-looping",
+      "events": 7,
+      "outcome": "completed",
+      "verdicts": "agent-looping.verdicts.jsonl"
+    },
+    {
+      "id": "agent-over-budget",
+      "runId": "run-agent-over-budget",
+      "events": 21,
+      "outcome": "completed",
+      "verdicts": "agent-over-budget.verdicts.jsonl"
+    },
+    {
+      "id": "agent-pager-unreachable",
+      "runId": "run-agent-pager-unreachable",
+      "events": 4,
+      "outcome": "completed",
+      "verdicts": "agent-pager-unreachable.verdicts.jsonl"
+    },
+    {
+      "id": "agent-purged-logs",
+      "runId": "run-agent-purged-logs",
+      "events": 7,
+      "outcome": "completed",
+      "verdicts": "agent-purged-logs.verdicts.jsonl"
+    },
+    {
+      "id": "agent-restarted-after-close",
+      "runId": "run-agent-restarted-after-close",
+      "events": 9,
+      "outcome": "completed",
+      "verdicts": "agent-restarted-after-close.verdicts.jsonl"
+    },
+    {
+      "id": "agent-unguarded",
+      "runId": "run-agent-unguarded",
+      "events": 5,
+      "outcome": "completed",
+      "verdicts": "agent-unguarded.verdicts.jsonl"
+    },
+    {
+      "id": "workflow-approved",
+      "runId": "run-workflow-approved",
+      "events": 21,
+      "outcome": "completed",
+      "verdicts": "workflow-approved.verdicts.jsonl"
+    },
+    {
+      "id": "workflow-declined",
+      "runId": "run-workflow-declined",
+      "events": 15,
+      "outcome": "completed",
+      "verdicts": "workflow-declined.verdicts.jsonl"
+    },
+    {
+      "id": "workflow-left-suspended",
+      "runId": "run-workflow-left-suspended",
+      "events": 13,
+      "outcome": "canceled",
+      "verdicts": "workflow-left-suspended.verdicts.jsonl"
+    }
+  ],
+  "matrix": {
+    "rules": [
+      "SEC-01",
+      "HITL-01",
+      "SAFE-01",
+      "OPS-01",
+      "LIFE-01",
+      "LOOP-01",
+      "BUDGET-01"
+    ],
+    "traces": [
+      "agent-blocked-and-stopped",
+      "agent-blocked-then-recovered",
+      "agent-canceled",
+      "agent-clean",
+      "agent-looping",
+      "agent-over-budget",
+      "agent-pager-unreachable",
+      "agent-purged-logs",
+      "agent-restarted-after-close",
+      "agent-unguarded",
+      "workflow-approved",
+      "workflow-declined",
+      "workflow-left-suspended"
+    ],
+    "cells": [
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "unresolved",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ],
+      [
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "violated",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied",
+        "satisfied"
+      ]
+    ]
+  },
+  "counts": {
+    "satisfied": 84,
+    "violated": 6,
+    "pending": 0,
+    "unresolved": 1
+  },
+  "contentHash": "sha256:bdc5807ff01e03a7a4788d8614d127f1df8cb0c995dec9e9ff802144f1dbd60e"
+}
