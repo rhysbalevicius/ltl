@@ -105,11 +105,14 @@ One thing to know: a refused call leaves no event, because it never happened. A 
 
 ## Look at it
 
+Verdicts are easier to read against the thing that produced them. The [demo](../apps/demo) draws a workflow or an agent as a graph and plays a recorded run through it: the step that is executing is lit, an arm of a branch the run never took is dashed out, a loop counts its own repetitions, and a refused call turns the path it reached for red — which is the one thing no trace can show you, because a refused call never happened.
+
 ```
-npx ltl check traces/ --rules rules.ts --out artifacts/
+pnpm demo          # record the corpus and check it
+pnpm demo:web      # open the page that draws it
 ```
 
-Point the viewer at `artifacts/`. Each rule gets a lane along the sequence axis: green while it holds, amber with a countdown while an obligation is open, and a lane whose baseline snaps where the rule broke. The matrix is every rule against every trace, and a red cell opens that trace at the event that caused it.
+It reads the artifacts `ltl check --out` writes, so pointing it at your own is `?artifacts=<path>`.
 
 ## Next
 

@@ -63,7 +63,7 @@ Each line is one broken rule in one trace, at the event that broke it, with the 
     path: artifacts/
 ```
 
-Upload the artifacts on failure and point the viewer at them: the matrix is the fastest path from "the build is red" to the event that caused it.
+Upload the artifacts on failure. `summary.json` names, for every rule and every trace, the status it ended on and the event that caused it, which is the fastest path from "the build is red" to the line to look at.
 
 Traces come from wherever your runs are recorded — `createJsonlRecorder` during integration tests, or a corpus committed alongside the rules. Because a refused call leaves no event, a deployment running in `deny` produces traces with nothing to find; the traces worth checking in CI are the ones recorded in `observe`.
 

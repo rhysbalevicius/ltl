@@ -17,6 +17,6 @@
 
 ## Running it
 
-The demo lives in [`examples/`](../examples): a treasury agent and workflow guarded by these rules, the corpus they produce, and the staged script. `pnpm demo` from the repository root.
+The scenarios live in [`examples/`](../examples): an incident-response workflow and an on-call responder guarded by these rules, the corpus they produce, and the live server. `pnpm demo` records and checks the corpus in the terminal; `pnpm demo:web` opens the page that draws it.
 
 Every fenced TypeScript block in these files is typechecked against the workspace by `examples/test/docs.test.ts`, so an example that stops compiling fails the build rather than quietly rotting.

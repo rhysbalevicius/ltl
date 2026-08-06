@@ -1,17 +1,17 @@
 # ltl
 
-LTL runtime verification for Mastra agent and workflow traces — a logic analyzer for agents. State a temporal property once and get three things from it: verdicts over recorded traces in CI, live verdict telemetry while runs execute, and the ability to stop a violating side effect before it happens.
+LTL runtime verification for Mastra agent and workflow traces — a logic analyzer for agents. State a temporal property once and get three things from it: the ability to stop a violating side effect before it happens, live verdict telemetry while runs execute, and verdicts over recorded traces in CI.
 
 ```ts
-const SEC_01 = Presets.requireBefore('transferFunds', 'checkBalance', { mode: 'deny' })
-// G(toolCall(transferFunds) -> O toolResult(checkBalance))
+const rule = Presets.requireBefore('restartService', 'queryMetrics', { mode: 'deny' })
+// G(toolCall(restartService) -> O toolResult(queryMetrics))
 ```
 
-That one rule refuses the call at the interception point and hands the agent the reason, catches the same thing in CI over recorded traces, and draws it in the viewer. Nothing is restated in three places.
+That one rule refuses the call at the interception point and hands the agent the reason, catches the same thing in CI over recorded traces, and lights up the step it stopped in [the demo][demo]. Nothing is restated in three places.
 
 ## Why temporal logic
 
-Most rules worth writing are about *order*, not about one event — balance checked before transfer, no edit after publish, a reply within k steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that: `G` at every point, `O` at some earlier point, `F<=k` within the next k events.
+Most rules worth writing are about *order*, not about one event — metrics read before a restart, no edit after publish, a reply within k steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that: `G` at every point, `O` at some earlier point, `F<=k` within the next k events.
 
 - **Safety — nothing bad happens.** Broken at one identifiable event, and that event is the one before the side effect. This is the family `deny` and `suspend` can stop.
 - **Liveness — something good eventually happens.** No finite trace refutes it, so every `eventually` here carries a bound: run the clock out and it is a violation, get killed before the deadline and it is `unresolved`.
@@ -21,31 +21,45 @@ Either has to be checked while the agent runs, because the order of its actions 
 ## Quickstart
 
 ```
-pnpm install
-pnpm demo
+npm install @rhysbalevicius/ltl-core @rhysbalevicius/ltl-mastra
+npm install --save-dev @rhysbalevicius/ltl-cli
 ```
 
-The demo runs a treasury agent that wants to move money and the rules that decide whether it may. It prints four things, in this order:
+Write the property once:
 
-**1. The rules.** Four properties across the three authoring layers — an English preset, a Dwyer pattern, and the raw combinators — with the temporal logic each one compiles to and the mode each one enforces in.
+```ts
+import { Checks, LTL, P, Presets } from '@rhysbalevicius/ltl-core'
+import type { MonitorSpec } from '@rhysbalevicius/ltl-core'
 
-**2. The recorded corpus.** Twelve runs, recorded to `examples/traces/` as JSONL and checked in batch. The artifacts land where the viewer can read them:
-
-```
-pnpm --filter @rhysbalevicius/ltl-viewer dev
-```
-
-then open <http://localhost:5173/?artifacts=demo>.
-
-**3. The live moment.** `suspend` stops the transfer step and waits for a human, through the workflow engine's own suspension — so the pause survives a restart the way any other suspension does. Approving runs the step; declining bails the run naming the rule that stopped it. Then `deny` refuses a tool call and returns the violation to the agent as the tool's result, which the agent reads, does the missing work, and tries again. The money moves only on the second attempt.
-
-**4. CI.** The same rule set over the whole corpus, exiting non-zero with the rule id, the trace, the event position, and the failing subterm.
-
-```
-ltl check traces/ --rules rules.ts
+export const SPEC: MonitorSpec = {
+  rules: [
+    Presets.requireBefore('restartService', 'queryMetrics', { id: 'SEC-01', mode: 'deny' }),
+    { id: 'SAFE-01', description: 'purgeLogs never runs', formula: LTL.always(LTL.not(P.toolCall('purgeLogs'))), mode: 'observe' },
+  ],
+  checks: [Checks.callBudget({ max: 8 })],
+}
 ```
 
-Full documentation is in **[docs/](docs/)** — [quickstart](docs/quickstart.md), [writing rules](docs/authoring.md), [enforcement](docs/enforcement.md), [CI](docs/ci.md), [static analysis](docs/analysis.md), [artifact format](docs/artifacts.md), and, for contributors, [how it works](docs/internals.md), [the event model](docs/event-model.md), and [extending the engine](docs/extending.md).
+Put it in front of the tools your agent already has:
+
+```ts
+import { createMonitor } from '@rhysbalevicius/ltl-core'
+import { createJsonlRecorder, createTraceSource, guardTools } from '@rhysbalevicius/ltl-mastra'
+
+const monitor = createMonitor(SPEC)
+const source = createTraceSource({ runId: 'run-1' })
+const recorder = createJsonlRecorder({ dir: 'traces', runId: 'run-1' })
+
+const guarded = guardTools(monitor, { queryMetrics, restartService, purgeLogs }, { source, onEvent: recorder.record })
+```
+
+`SEC-01` now refuses a restart the agent cannot justify and returns the reason as the tool's result, so the model reads it and does the missing work. Then check the recordings on every build:
+
+```
+npx ltl check traces/ --rules rules.ts
+```
+
+The [quickstart](docs/quickstart.md) walks the same path with the output at each step.
 
 ## Enforcement modes
 
@@ -66,13 +80,13 @@ Three layers, one AST. Each is the implementation of the one above it rather tha
 
 ```ts
 // Layer 3 — English presets
-Presets.requireHumanBefore(P.stepStart('transferFunds'), { mode: 'suspend' })
+Presets.requireHumanBefore(P.stepStart('applyRemediation'), { mode: 'suspend' })
 
 // Layer 2 — Dwyer patterns
 Patterns.response(P.toolCall(), P.toolResult(), { within: 4 })
 
 // Layer 1 — combinators
-LTL.always(LTL.not(P.toolCall('dropTable')))
+LTL.always(LTL.not(P.toolCall('purgeLogs')))
 ```
 
 Counting and repetition properties are native checks rather than formulas, and they join the same rule set:
@@ -87,8 +101,8 @@ Checks.callBudget({ max: 8 })
 ```ts
 const monitor = createMonitor({ rules: [SEC_01, HITL_01], checks: [Checks.callBudget({ max: 8 })] })
 
-const tools = guardTools(monitor, { checkBalance, transferFunds })
-const workflow = guardWorkflow(monitor, treasuryWorkflow)
+const tools = guardTools(monitor, { queryMetrics, restartService })
+const workflow = guardWorkflow(monitor, incidentWorkflow)
 
 const run = await workflow.createRun()
 observeRun(monitor, run, { guardedSteps: guardedStepIds(workflow), onEvent: recorder.record })
@@ -119,7 +133,7 @@ ltl check traces/ --rules rules.ts --out artifacts/
 
 Exit codes: `0` clean, `1` violations (and unresolved under `--strict`), `2` usage or configuration error. Lint warnings go to stderr and never affect the exit code.
 
-Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.json` carrying the rules manifest, the rules-by-traces matrix, per-status counts, and a content hash over the rules and every trace so verdicts that no longer match their inputs are detectable. Point the viewer at that directory to read them.
+Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.json` carrying the rules manifest, the rules-by-traces matrix, per-status counts, and a content hash over the rules and every trace so verdicts that no longer match their inputs are detectable. Both are documented in [artifacts.md](docs/artifacts.md).
 
 ## Packages
 
@@ -129,20 +143,31 @@ Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.j
 | `@rhysbalevicius/ltl-mastra` | The guard. The only published package that imports Mastra: tool wrapping, workflow-step wrapping, run observation, JSONL trace recording. |
 | `@rhysbalevicius/ltl-cli` | The `ltl` binary. `ltl check` over recorded traces for CI, and `ltl analyze` when the analysis package is installed. |
 | `@rhysbalevicius/ltl-analyze` | Optional static analysis over rule sets: vacuity, consistency, witness synthesis, and verification against a declared workflow graph. Carries z3, dynamically imported, CI-time only. |
-| `apps/viewer` | Standalone artifact viewer — timeline lanes, scrubber, rules-by-traces matrix. Not published. |
-| [`examples`](examples) | The demo: the treasury agent and workflow, the recorded corpus, and the staged script. Not published. |
+| `apps/demo` | The demo page: the agent and the workflow as graphs, with runs replayed or executed live against them. Not published. |
+| [`examples`](examples) | The scenarios the demo draws: the incident-response workflow, the on-call responder, the recorded corpus, and the live server. Not published. |
 
 ## Development
 
 ```
 pnpm install
 pnpm run ci        # dependency rule, typecheck, tests, build, packaging
+
+pnpm demo          # record the corpus and check it, in the terminal
+pnpm demo:web      # the demo page, replaying the recorded corpus
+pnpm demo:live     # the same page with live runs, given ANTHROPIC_API_KEY
 ```
 
-`pnpm run check:deps` enforces the package dependency law: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra` and the demo, z3 to `packages/analyze`, React Flow and Tailwind to `apps/viewer`, and `analyze` is reachable only by dynamic import. `pnpm run check:package` packs each published package and verifies every path its manifest advertises is really in the tarball.
+`pnpm run check:deps` enforces the package dependency law: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra` and `examples`, z3 to `packages/analyze`, React Flow and Tailwind to `apps/demo`, and `analyze` is reachable only by dynamic import. `pnpm run check:package` packs each published package and verifies every path its manifest advertises is really in the tarball.
 
-The demo agent is scripted rather than model-driven, so it runs the same way every time and needs no credentials. What is not scripted is its reaction: it reads whatever the guard hands back and decides from that, which is the part a model would do and the part the guard exists to make possible.
+The recorded corpus is produced by scripted runs, so it is the same every time it is replayed and needs no credentials. `pnpm demo:live` puts a real model behind the same guards, which is where the order of events stops being something anyone wrote down.
+
+## The demo
+
+An incident-response workflow and an on-call responder, drawn as graphs, with recorded runs replayed through them and a live mode that puts a real model behind the same guards. Nodes light up as a run moves; a refused call turns the path it reached for red; a rule pauses the step it guards and waits for a human. [Run it locally](examples) or open [the demo][demo].
 
 ## License
 
 MIT
+
+<!-- Point this at the deployed page. -->
+[demo]: apps/demo

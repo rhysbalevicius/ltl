@@ -1,6 +1,6 @@
 # Artifact format
 
-`ltl check` writes two kinds of file, both stamped `formatVersion: 1`. They are the contract between the checker and anything that reads its output — the viewer, a dashboard, a bot that comments on a pull request.
+`ltl check` writes two kinds of file, both stamped `formatVersion: 1`. They are the contract between the checker and anything that reads its output — the demo page, a dashboard, a bot that comments on a pull request.
 
 ## `<trace>.verdicts.jsonl`
 
@@ -77,7 +77,7 @@ type TraceManifestEntry = {
 
 ### `matrix`
 
-`cells[ruleIndex][traceIndex]` is that rule's terminal status for that trace, with `rules` and `traces` giving the axes. This is the same value the corresponding verdict stream ends on, and the viewer's click-through depends on that agreement.
+`cells[ruleIndex][traceIndex]` is that rule's terminal status for that trace, with `rules` and `traces` giving the axes. This is the same value the corresponding verdict stream ends on, and any consumer that links a cell to an event depends on that agreement.
 
 ### `counts`
 

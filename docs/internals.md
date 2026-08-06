@@ -9,7 +9,7 @@ packages/core      zero runtime dependencies. The whole engine.
 packages/mastra    the only published package that imports Mastra.
 packages/cli       the binary. Depends on core; reaches analyze by dynamic import only.
 packages/analyze   optional. Owns the solver, dynamically imported.
-apps/viewer        React Flow and Tailwind live here and nowhere else.
+apps/demo          React Flow and Tailwind live here and nowhere else.
 examples           the demo. The one other place Mastra belongs.
 ```
 

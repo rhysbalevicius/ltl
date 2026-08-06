@@ -29,7 +29,7 @@ type TraceEvent = {
 
 **`seq` is the clock.** It starts at zero, advances by exactly one per committed event, and never restarts within a run. Every temporal operator counts in `seq`, so a hole or a repeat changes what rules mean. This is why the sequence counter must advance on commit rather than on construction: an event that is drafted and then refused never happened, and must not consume a number.
 
-**`ts` is for humans.** Nothing in the engine reads it. It is what the viewer shows as elapsed time.
+**`ts` is for humans.** Nothing in the engine reads it. It is what the demo shows as elapsed time.
 
 **A call and its result are separate events.** `tool.call` is emitted before the tool runs and `tool.result` after it returns. A tool that throws produces a call with no result — which is exactly what a response rule is watching for, so do not synthesise one.
 
