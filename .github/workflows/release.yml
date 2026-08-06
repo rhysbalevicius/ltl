@@ -1,0 +1,168 @@
+name: release
+
+# A release is the deliberate act, so it is the trigger. Everything below runs against the tag the release names rather
+# than against whatever main happens to be, which is the difference between shipping a version and shipping a moment.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: An existing release tag to ship again, e.g. v0.1.0
+        required: true
+
+permissions:
+  contents: read
+
+# Two releases deploying the same bucket at once would interleave their uploads. Queued, never cancelled: a half-finished
+# publish is worse than a slow one.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ github.event.release.tag_name || inputs.tag }}
+
+jobs:
+  # Build once, verify that build, and hand the exact bytes to the two jobs that ship them. Rebuilding per job would mean
+  # publishing something no test ever saw.
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      # Tag v0.2.0 with the version bump forgotten and the release page says one thing while the registry serves another,
+      # with the tag already immutable and the version already taken. Cheaper to find here.
+      - name: Release tag matches the workspace
+        run: node scripts/check-release.mjs "$TAG"
+
+      - name: Verify
+        run: pnpm run ci
+
+      - name: Pack the published packages
+        run: pnpm -r --filter './packages/*' exec pnpm pack --pack-destination "$GITHUB_WORKSPACE/packages-out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: packages-out/*.tgz
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: apps/site/dist
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # upload the tarballs to the release
+      packages: write # publish to GitHub Packages
+    steps:
+      # `gh release` reads the repository from the checkout, and setup-node writes its .npmrc here.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://npm.pkg.github.com
+          scope: '@rhysbalevicius'
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: packages
+          path: packages-out
+
+      # The tarballs the verified build produced, not a fresh pack: publishing anything else would make the registry and
+      # the release assets two different artifacts wearing one version number.
+      - name: Publish to GitHub Packages
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for tarball in packages-out/*.tgz; do
+            echo "publishing $tarball"
+            npm publish "$tarball" --registry https://npm.pkg.github.com
+          done
+
+      # GitHub Packages wants authentication even for a public scope, so the release assets are the copy anyone can take.
+      - name: Attach the tarballs to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload "$TAG" packages-out/*.tgz --clobber
+
+  site:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # assume the AWS role over OIDC
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: dist
+
+      # An unset variable would otherwise reach the CLI as `s3://` and fail somewhere less obvious.
+      - name: Deployment target is configured
+        run: |
+          missing=
+          [ -n "${{ vars.AWS_ROLE_ARN }}" ] || missing="$missing AWS_ROLE_ARN"
+          [ -n "${{ vars.AWS_REGION }}" ] || missing="$missing AWS_REGION"
+          [ -n "${{ vars.SITE_BUCKET }}" ] || missing="$missing SITE_BUCKET"
+          [ -n "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" ] || missing="$missing CLOUDFRONT_DISTRIBUTION_ID"
+          if [ -n "$missing" ]; then
+            echo "unset repository variables:$missing" >&2
+            exit 1
+          fi
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: ltl-release-${{ github.run_id }}
+
+      # Immutable first, and without --delete. Every name under _astro carries a content hash, so a new build adds objects
+      # rather than replacing them — and the pages that reference them are not uploaded until the next step, which is what
+      # stops a reader fetching HTML that points at an asset the bucket does not have yet.
+      - name: Upload the hashed assets
+        run: |
+          aws s3 sync dist "s3://${{ vars.SITE_BUCKET }}" \
+            --exclude '*' --include '_astro/*' \
+            --cache-control 'public, max-age=31536000, immutable' \
+            --no-progress
+
+      # Everything else changes under a stable name — the pages, the search index, the recorded corpus — so none of it may
+      # be cached without revalidation. --delete runs here, once the assets the new pages need are already in place.
+      - name: Upload the pages, and drop what the release removed
+        run: |
+          aws s3 sync dist "s3://${{ vars.SITE_BUCKET }}" \
+            --exclude '_astro/*' \
+            --cache-control 'public, max-age=0, must-revalidate' \
+            --delete --no-progress
+
+      # One wildcard rather than a computed path list: a wildcard counts as a single path against the monthly allowance,
+      # and working out exactly which pages changed would cost more than it saves. The hashed assets neither need it nor
+      # are harmed by it.
+      - name: Invalidate CloudFront
+        run: |
+          id=$(aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths '/*' --query 'Invalidation.Id' --output text)
+          echo "invalidation $id"
+          aws cloudfront wait invalidation-completed \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" --id "$id"
