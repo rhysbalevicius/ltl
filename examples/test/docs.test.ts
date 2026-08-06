@@ -79,9 +79,10 @@ import {
 } from '@rhysbalevicius/ltl-mastra'
 import type { Policy } from '@rhysbalevicius/ltl-mastra'
 
-declare const queryMetrics: never
-declare const restartService: never
-declare const purgeLogs: never
+type ExampleTool = { readonly id: string; execute: (...args: readonly never[]) => unknown }
+declare const queryMetrics: ExampleTool
+declare const restartService: ExampleTool
+declare const purgeLogs: ExampleTool
 declare const incidentWorkflow: { steps: Record<string, never>; createRun: () => Promise<never> }
 declare const spec: MonitorSpec
 declare const SPEC: MonitorSpec
@@ -89,7 +90,7 @@ declare const SEC_01: Rule
 declare const HITL_01: Rule
 declare const SAFE_01: Rule
 declare const monitor: ReturnType<typeof createMonitor>
-declare const tools: Record<string, never>
+declare const tools: Record<string, ExampleTool>
 declare const workflow: { steps: Record<string, never> }
 declare const recorder: { path: string; record: (event: TraceEvent) => void }
 type RuleManifestEntry = { id: string; description: string; mode: Action; text: string; formula?: FormulaJson }
@@ -98,7 +99,7 @@ declare const detail: unknown
 declare const run: { start: (input: unknown) => Promise<{ status: string }>; resume: (input: unknown) => Promise<unknown> }
 declare const source: ReturnType<typeof createTraceSource>
 declare const policy: Policy
-declare const allTools: Record<string, never>
+declare const allTools: Record<string, ExampleTool>
 declare const events: readonly TraceEvent[]
 declare const logger: { warn: (message: string, fields: Record<string, unknown>) => void }
 declare const report: (decision: { action: Action; event: TraceEvent; verdicts: readonly VerdictEvent[] }) => void

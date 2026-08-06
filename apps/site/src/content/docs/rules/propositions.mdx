@@ -21,6 +21,38 @@ P.agentMessage()
 The name is optional. `P.toolCall()` matches a call to anything, which is what makes a rule say "every call" rather than
 "every call to one tool".
 
+## Name the tool, or pass the tool
+
+Anywhere a name is taken, the tool itself is taken too:
+
+```ts
+P.toolCall(restartService)
+P.toolResult(queryMetrics)
+```
+
+Prefer this where the tool is in scope. A string is a *copy* of the tool's id, and copies drift: rename the tool and the
+rule keeps matching a name nothing emits any more. It does not fail — it silently stops firing, which is the worst way
+for a guardrail to break, because the rule set still looks green.
+
+Passing the tool makes the compiler responsible for the correspondence. A typo will not compile, a deleted tool will not
+compile, and a renamed id propagates into the rule instead of rotting.
+
+The engine reads one field — a string `id` — and nothing else, so it never learns what a Mastra tool is. That is
+`Identified`, and anything with an id satisfies it: a tool, a step, or a plain `{ id }` in a test.
+
+```ts
+const SEC_01 = Presets.requireBefore(restartService, queryMetrics, { id: 'SEC-01', mode: 'deny' })
+```
+
+The rule that comes out is identical either way — the same formula, the same generated id, the same JSON. This is an
+authoring-time guarantee, not a different runtime.
+
+### When a string is still the answer
+
+When there is no symbol to point at: tools built per run by a factory, a rule set loaded from JSON, a rule about a tool
+that lives in another service. The string form is not deprecated and never will be — the event model is names, and a
+rule set has to be expressible as data. It is just weaker, and worth knowing that it is.
+
 ## Payload matchers
 
 ```ts

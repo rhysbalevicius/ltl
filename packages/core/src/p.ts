@@ -1,12 +1,14 @@
 import type { TraceEvent, TraceEventKind } from './event.js'
 import type { FieldMatcher, JsonValue, Matcher } from './matcher.js'
 import type { Prop } from './proposition.js'
+import { idOf } from './ref.js'
+import type { Ref } from './ref.js'
 
 export type PayloadMatchers = { readonly [field: string]: FieldMatcher }
 
-function build(kind: TraceEventKind, name?: string, payload?: PayloadMatchers): Matcher {
+function build(kind: TraceEventKind, name?: Ref, payload?: PayloadMatchers): Matcher {
   const matcher: Matcher = { kind }
-  if (name !== undefined) matcher.name = name
+  if (name !== undefined) matcher.name = idOf(name)
   if (payload !== undefined) matcher.payload = payload
   return matcher
 }
@@ -18,13 +20,13 @@ function build(kind: TraceEventKind, name?: string, payload?: PayloadMatchers): 
  * `P.custom` is the escape hatch: it returns a `Prop` directly, so it renders by name only and cannot ship as data.
  */
 export const P = {
-  event: (kind: TraceEventKind, name?: string, payload?: PayloadMatchers): Matcher =>
+  event: (kind: TraceEventKind, name?: Ref, payload?: PayloadMatchers): Matcher =>
     build(kind, name, payload),
 
-  toolCall: (name?: string, payload?: PayloadMatchers): Matcher => build('tool.call', name, payload),
-  toolResult: (name?: string, payload?: PayloadMatchers): Matcher => build('tool.result', name, payload),
-  stepStart: (name?: string, payload?: PayloadMatchers): Matcher => build('step.start', name, payload),
-  stepFinish: (name?: string, payload?: PayloadMatchers): Matcher => build('step.finish', name, payload),
+  toolCall: (name?: Ref, payload?: PayloadMatchers): Matcher => build('tool.call', name, payload),
+  toolResult: (name?: Ref, payload?: PayloadMatchers): Matcher => build('tool.result', name, payload),
+  stepStart: (name?: Ref, payload?: PayloadMatchers): Matcher => build('step.start', name, payload),
+  stepFinish: (name?: Ref, payload?: PayloadMatchers): Matcher => build('step.finish', name, payload),
   runSuspend: (payload?: PayloadMatchers): Matcher => build('run.suspend', undefined, payload),
   runResume: (payload?: PayloadMatchers): Matcher => build('run.resume', undefined, payload),
   runFinish: (payload?: PayloadMatchers): Matcher => build('run.finish', undefined, payload),

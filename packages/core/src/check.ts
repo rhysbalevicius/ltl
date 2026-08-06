@@ -1,6 +1,8 @@
 import type { AutomatonVerdict, RunOutcome } from './automaton.js'
 import type { TraceEvent } from './event.js'
 import type { Action } from './verdict.js'
+import { idOf } from './ref.js'
+import type { Ref } from './ref.js'
 
 /**
  * A built-in property that counts or compares across events, which the propositional layer cannot express.
@@ -24,9 +26,9 @@ export type CheckOptions = {
   mode?: Action
 }
 
-export type LoopOptions = CheckOptions & { tool?: string; n: number }
-export type DuplicateCallOptions = CheckOptions & { tool?: string; window: number }
-export type CallBudgetOptions = CheckOptions & { tool?: string; max: number }
+export type LoopOptions = CheckOptions & { tool?: Ref; n: number }
+export type DuplicateCallOptions = CheckOptions & { tool?: Ref; window: number }
+export type CallBudgetOptions = CheckOptions & { tool?: Ref; max: number }
 
 type Violable = { violated: boolean }
 
@@ -114,7 +116,8 @@ export const Checks = {
    * tool's calls and ignores everything else.
    */
   loop: (options: LoopOptions): Check => {
-    const { tool, n } = options
+    const { n } = options
+    const tool = options.tool === undefined ? undefined : idOf(options.tool)
     return define<LoopState>({
       family: 'loop',
       parts: tool === undefined ? [String(n)] : [tool, String(n)],
@@ -141,7 +144,8 @@ export const Checks = {
    * and one four events later does not.
    */
   duplicateCall: (options: DuplicateCallOptions): Check => {
-    const { tool, window } = options
+    const { window } = options
+    const tool = options.tool === undefined ? undefined : idOf(options.tool)
     return define<DuplicateState>({
       family: 'duplicate-call',
       parts: tool === undefined ? [String(window)] : [tool, String(window)],
@@ -166,7 +170,8 @@ export const Checks = {
 
   /** More than `max` calls in a single run; the budget is exceeded by the call after the last one it allows. */
   callBudget: (options: CallBudgetOptions): Check => {
-    const { tool, max } = options
+    const { max } = options
+    const tool = options.tool === undefined ? undefined : idOf(options.tool)
     return define<BudgetState>({
       family: 'call-budget',
       parts: tool === undefined ? [String(max)] : [tool, String(max)],

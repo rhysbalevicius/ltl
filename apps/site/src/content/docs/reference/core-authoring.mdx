@@ -23,7 +23,7 @@ Complete rules named in English. Each returns a `Rule` with a generated id you c
 | Type | |
 | --- | --- |
 | `Rule` | An id, a description, a formula, and optionally a mode. |
-| `ToolRef` | What a preset accepts in place of a tool name: a name, a `Matcher`, or a `Formula`. |
+| `ToolRef` | What a preset accepts in place of a tool: the tool itself, its name, a `Matcher`, or a `Formula`. |
 | `PresetOptions` | `{ id, description, mode }`, accepted by every preset. |
 | `RespondWithinOptions` | `PresetOptions` plus `within`. |
 
@@ -65,6 +65,18 @@ one — each refusal throws a `ValidationError` naming the path.
 | --- | --- |
 | `FormulaInput` | What a combinator accepts: a `Formula` or a `Matcher`. |
 | `EventuallyOptions` | `{ within }`. |
+
+## Naming a tool or a step
+
+Everything that takes a name takes the thing itself, which is the form to prefer where the symbol is in scope — see
+[propositions](/rules/propositions#name-the-tool-or-pass-the-tool).
+
+| | |
+| --- | --- |
+| `Identified` | Anything carrying a string `id`: a tool, a step. Structural, so the engine never learns what a Mastra tool is. |
+| `Ref` | `string \| Identified` — a tool or step, named or passed. |
+| `idOf(ref)` | The name an event will carry for it. |
+| `isIdentified(value)` | Whether a value carries an id rather than being a proposition. Total, because nothing in the formula language has an `id`. |
 
 ## `P`
 

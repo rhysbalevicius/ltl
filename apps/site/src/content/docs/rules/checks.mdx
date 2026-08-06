@@ -28,6 +28,13 @@ createMonitor({
 | `callBudget({ max })` | The run exceeds `max` tool calls. |
 
 Each takes an optional `tool` to scope it to one tool, and the same `id`, `description` and `mode` options a rule takes.
+`tool` accepts the tool itself as well as its name:
+
+```ts
+Checks.callBudget({ tool: queryMetrics, max: 2 })
+```
+
+which is [the safer form](/rules/propositions#name-the-tool-or-pass-the-tool) wherever the symbol is in scope.
 
 ## What "the same call" means
 

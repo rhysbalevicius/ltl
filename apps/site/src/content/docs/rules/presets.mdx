@@ -70,6 +70,18 @@ G(toolCall(fetch) -> F<=3 toolResult(fetch))
 ```
 </Formula>
 
+## Passing the tool instead of its name
+
+Every preset takes the tool itself wherever it takes a name:
+
+```ts
+Presets.requireBefore(restartService, queryMetrics)
+```
+
+The rule is identical — same formula, same generated id — but a typo or a rename is now a compile error rather than a
+rule that quietly stops matching. [Propositions](/rules/propositions#name-the-tool-or-pass-the-tool) is the argument for
+preferring it, and the cases where a string is still the right answer.
+
 ## Passing a proposition instead of a name
 
 Where the default reading is not what you mean, hand the preset a proposition and it uses that:

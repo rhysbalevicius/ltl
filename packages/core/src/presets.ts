@@ -5,11 +5,13 @@ import { LTL } from './ltl.js'
 import { P } from './p.js'
 import type { Matcher } from './matcher.js'
 import { DEFAULT_WITHIN, Patterns } from './patterns.js'
+import { idOf, isIdentified } from './ref.js'
+import type { Identified } from './ref.js'
 import type { Rule } from './rule.js'
 import type { Action } from './verdict.js'
 
-/** A tool named by string, or any proposition form when the default event kind is not what you mean. */
-export type ToolRef = string | FormulaInput
+/** A tool passed as itself, named by its id, or given as any proposition form when the default event kind is not what you mean. */
+export type ToolRef = string | Identified | FormulaInput
 
 export type PresetOptions = {
   id?: string
@@ -22,7 +24,11 @@ export type RespondWithinOptions = PresetOptions & { within?: number }
 type Resolved = { formula: Formula; label: string }
 
 function resolve(value: ToolRef, byName: (name: string) => Matcher): Resolved {
-  if (typeof value === 'string') return { formula: LTL.atom(byName(value)), label: value }
+  // A tool or step carries its own id; a proposition carries a `kind` and never an `id`, so the two cannot be confused.
+  if (typeof value === 'string' || isIdentified(value)) {
+    const name = idOf(value)
+    return { formula: LTL.atom(byName(name)), label: name }
+  }
   const formula = LTL.atom(value)
   return { formula, label: describeFormula(formula) }
 }

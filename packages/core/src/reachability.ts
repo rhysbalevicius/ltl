@@ -5,10 +5,12 @@ import { LTL } from './ltl.js'
 import type { FormulaInput } from './ltl.js'
 import type { Matcher } from './matcher.js'
 import { P } from './p.js'
+import { idOf, isIdentified } from './ref.js'
+import type { Identified } from './ref.js'
 import type { Rule } from './rule.js'
 
-/** A step named by string, or any proposition form when `stepStart` is not what you mean. */
-export type StepRef = string | FormulaInput
+/** A step passed as itself, named by its id, or given as any proposition form when `stepStart` is not what you mean. */
+export type StepRef = string | Identified | FormulaInput
 
 export type ReachabilityOptions = {
   id?: string
@@ -18,7 +20,11 @@ export type ReachabilityOptions = {
 type Resolved = { formula: Formula; label: string }
 
 function resolve(value: StepRef, byName: (name: string) => Matcher): Resolved {
-  if (typeof value === 'string') return { formula: LTL.atom(byName(value)), label: value }
+  // A tool or step carries its own id; a proposition carries a `kind` and never an `id`, so the two cannot be confused.
+  if (typeof value === 'string' || isIdentified(value)) {
+    const name = idOf(value)
+    return { formula: LTL.atom(byName(name)), label: name }
+  }
   const formula = LTL.atom(value)
   return { formula, label: describeFormula(formula) }
 }
