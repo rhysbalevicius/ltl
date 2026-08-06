@@ -30,10 +30,20 @@ function exportsOf(name: string): string[] {
   return [...names].sort()
 }
 
-const documented = readdirSync(REFERENCE)
-  .filter((file) => file.endsWith('.mdx'))
-  .map((file) => readFileSync(join(REFERENCE, file), 'utf8'))
-  .join('\n')
+const pages = readdirSync(REFERENCE).filter((file) => file.endsWith('.mdx'))
+const documented = pages.map((file) => readFileSync(join(REFERENCE, file), 'utf8')).join('\n')
+
+/**
+ * Every identifier the reference names as code.
+ *
+ * Matching a symbol anywhere in the prose would prove almost nothing: `check`, `run`, `verify` and `info` are all exported
+ * names and all ordinary English, so a page that never mentioned them would still pass. A symbol has an entry when it
+ * appears as code — which is also the only form in which it is being documented rather than merely used in a sentence.
+ */
+const named = new Set<string>()
+for (const span of documented.matchAll(/`([^`\n]+)`/g)) {
+  for (const identifier of (span[1] as string).matchAll(/[A-Za-z_$][\w$]*/g)) named.add(identifier[0])
+}
 
 /**
  * The reference is hand-written, so this is what keeps it honest.
@@ -44,14 +54,15 @@ const documented = readdirSync(REFERENCE)
 describe('every public export has a reference entry', () => {
   for (const name of PACKAGES) {
     it(`documents @rhysbalevicius/ltl-${name}`, () => {
-      const missing = exportsOf(name).filter((symbol) => !new RegExp(`\\b${symbol}\\b`).test(documented))
+      const missing = exportsOf(name).filter((symbol) => !named.has(symbol))
       expect(missing, `undocumented exports of ltl-${name}: ${missing.join(', ')}`).toEqual([])
     })
   }
 
   it('reads a surface worth checking', () => {
-    // A regex that matched nothing would pass every assertion above.
+    // An extractor that found nothing on either side would pass every assertion above.
     expect(exportsOf('core').length).toBeGreaterThan(80)
-    expect(documented.length).toBeGreaterThan(5_000)
+    expect(pages.length).toBeGreaterThanOrEqual(4)
+    expect(named.size).toBeGreaterThan(200)
   })
 })
