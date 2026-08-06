@@ -83,3 +83,42 @@ describe('what the lint refuses to guess about', () => {
     expect(lintNames({ rules: [SEC_01] }, { tools: ['queryMetrics', 'restartService'] })).toEqual([])
   })
 })
+
+/**
+ * Whatever the caller already holds.
+ *
+ * A lint nobody can feed is a lint nobody runs, and the set of things that exist arrives in a different shape depending on
+ * where you are standing: a list of ids in a config, the objects themselves after `createTool`, or the record a guard was
+ * handed. All three describe the same set.
+ */
+describe('the shapes a tool set arrives in', () => {
+  it('takes a list of ids', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: ['queryMetrics', 'restartService'] })).toEqual([])
+  })
+
+  it('takes a list of the tools', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: [queryMetrics, restartService] })).toEqual([])
+  })
+
+  it('takes the two mixed, because a codebase is rarely uniform', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: ['queryMetrics', restartService] })).toEqual([])
+  })
+
+  it('takes the record a guard is handed', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: { queryMetrics, restartService } })).toEqual([])
+  })
+
+  /**
+   * The guard names a tool `tool.id ?? key`, so this has to as well.
+   *
+   * Reading a record any other way would let the lint disagree with the thing it is checking — flagging a rule about a
+   * tool the guard is perfectly happy to name.
+   */
+  it('falls back to the record key exactly as the guard does', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: { queryMetrics: {}, restartService: {} } })).toEqual([])
+  })
+
+  it('has nothing to read from a list entry with no id, since a list has no key', () => {
+    expect(lintNames({ rules: [SEC_01] }, { tools: [{}, restartService] })[0]?.message).toContain('queryMetrics')
+  })
+})

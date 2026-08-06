@@ -27,7 +27,15 @@ stance [propositions](/rules/propositions#kinds-the-engine-has-not-heard-of) tak
 given the tools and steps that actually exist:
 
 ```ts
-lintNames(SPEC, { tools: Object.values(tools) })
+lintNames(SPEC, { tools })
+```
+
+Whatever you already hold counts as a tool set — a list of ids, a list of the tools themselves, the two mixed, or the
+record you handed the guard. A record is read the way the guard reads it, `tool.id ?? key`, so the lint cannot disagree
+with the thing it is checking.
+
+```ts
+lintNames(SPEC, { tools: ['queryMetrics', restartService], steps: workflow.steps })
 ```
 
 | Code | Meaning |

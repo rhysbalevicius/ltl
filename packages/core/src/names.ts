@@ -1,10 +1,20 @@
 import type { Check } from './check.js'
 import type { ValidationWarning } from './errors.js'
 import type { Formula } from './formula.js'
-import { idOf } from './ref.js'
-import type { Ref } from './ref.js'
 import type { Rule } from './rule.js'
 import { subformulas } from './wellformed.js'
+
+/**
+ * A set of things that exist, in whichever form the caller already has.
+ *
+ * A list of ids, a list of the things themselves, a mix of the two, or the record a guard was handed. The record is worth
+ * accepting rather than making every caller write `Object.values`: it is the shape `guardTools` and a workflow's `steps`
+ * both come in, and it carries a name for an entry that has no id of its own — which is exactly what the guard does when
+ * it reads `tool.id ?? key`. Reading it any other way would let the lint disagree with the thing it is checking.
+ */
+export type NameSource =
+  | Iterable<string | { readonly id?: string }>
+  | Readonly<Record<string, { readonly id?: string } | undefined>>
 
 /**
  * What actually exists for a rule set to be about.
@@ -14,8 +24,22 @@ import { subformulas } from './wellformed.js'
  * useless in exactly the place it is easiest to run.
  */
 export type Available = {
-  tools?: Iterable<Ref>
-  steps?: Iterable<Ref>
+  tools?: NameSource
+  steps?: NameSource
+}
+
+/** Every name a source provides, read the way the guard reads it. */
+function namesOf(source: NameSource | undefined): ReadonlySet<string> | undefined {
+  if (source === undefined) return undefined
+  if (typeof source === 'object' && Symbol.iterator in source) {
+    // A list entry with no id of its own has no name to contribute — a list, unlike a record, has no key to fall back to.
+    const names = [...(source as Iterable<string | { readonly id?: string }>)]
+      .map((entry) => (typeof entry === 'string' ? entry : entry?.id))
+      .filter((name): name is string => name !== undefined)
+    return new Set(names)
+  }
+  const entries = Object.entries(source as Record<string, { readonly id?: string } | undefined>)
+  return new Set(entries.map(([key, value]) => value?.id ?? key))
 }
 
 /** The parts of a spec this reads, spelled structurally so a `MonitorSpec` satisfies it without being imported. */
@@ -96,8 +120,8 @@ function matchersOf(formula: Formula, path: string): readonly { path: string; ki
  * this run is a legitimate thing to have, and a check that refused it would be wrong more often than it was right.
  */
 export function lintNames(spec: NamedSubjects, available: Available): readonly ValidationWarning[] {
-  const tools = available.tools === undefined ? undefined : new Set([...available.tools].map(idOf))
-  const steps = available.steps === undefined ? undefined : new Set([...available.steps].map(idOf))
+  const tools = namesOf(available.tools)
+  const steps = namesOf(available.steps)
   if (tools === undefined && steps === undefined) return []
 
   const warnings: ValidationWarning[] = []

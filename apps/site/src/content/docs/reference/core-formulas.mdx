@@ -62,6 +62,7 @@ highlighting. [How it works](/contributing/internals#where-a-verdicts-blame-come
 | `lintRules(rules)` | [Advice](/rules/lints) that never fails anything. |
 | `lintNames(spec, available)` | Whether every tool and step the rule set names [actually exists](/rules/lints#is-this-rule-about-anything). |
 | `Available` | `{ tools?, steps? }` — each optional, and only what is supplied is checked. |
+| `NameSource` | A tool or step set in whatever shape you hold it: ids, the things themselves, mixed, or the guard's record. |
 | `NamedSubjects` | The parts of a spec it reads, structural so a `MonitorSpec` satisfies it. |
 | `EXTREME_BOUND_THRESHOLD` | The window above which `extreme-bound` warns: 10,000. |
 | `ValidationError` | What a constructor throws, naming the path. |
