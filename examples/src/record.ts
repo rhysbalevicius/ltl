@@ -7,6 +7,7 @@ import type { GuardDecision } from '@rhysbalevicius/ltl-mastra'
 import { runAgent } from './agent.js'
 import { DEFINITIONS, definitionIdFor } from './definition.js'
 import { AGENT_PLANS } from './plans.js'
+import { buildSourceIndex, SOURCE_FILE } from './source.js'
 import { SPEC } from './rules.js'
 import { runWorkflow } from './workflow.js'
 import type { WorkflowDecision } from './workflow.js'
@@ -139,6 +140,19 @@ export function writeScenarios(dir: string, runs: readonly Recorded[]): string {
     })),
   }
   writeFileSync(path, `${JSON.stringify(document, null, 2)}\n`)
+  return path
+}
+
+/**
+ * Writes the scenario source the demo shows beside the graph, with every node located in it.
+ *
+ * Separate from the scenarios document because it is only wanted when a reader opens the code panel, and separate from the
+ * verdict artifacts because the checker has no opinion about what the code looked like.
+ */
+export function writeSource(dir: string): string {
+  mkdirSync(dir, { recursive: true })
+  const path = join(dir, SOURCE_FILE)
+  writeFileSync(path, `${JSON.stringify(buildSourceIndex(), null, 2)}\n`)
   return path
 }
 

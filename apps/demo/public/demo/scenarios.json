@@ -41,7 +41,8 @@
           "label": "severity",
           "kind": "decision",
           "column": 3,
-          "row": 1
+          "row": 1,
+          "anchor": ".branch(["
         },
         {
           "id": "proposeRestart",
@@ -83,6 +84,62 @@
           "stepId": "closeIncident",
           "column": 7,
           "row": 1
+        }
+      ],
+      "integration": [
+        {
+          "text": "const workflow = buildWorkflow(id, incident, classify)",
+          "kind": "removed"
+        },
+        {
+          "text": "const monitor = createMonitor(spec)",
+          "kind": "added"
+        },
+        {
+          "text": "const source = createTraceSource({ runId: `run-${id}`",
+          "kind": "added"
+        },
+        {
+          "text": "const workflow = guardWorkflow(monitor, buildWorkflow(id, incident, classify), {",
+          "kind": "added"
+        },
+        {
+          "text": "  source,",
+          "kind": "added"
+        },
+        {
+          "text": "  onEvent: record,",
+          "kind": "added"
+        },
+        {
+          "text": "})",
+          "kind": "added"
+        },
+        {
+          "text": "const run = await workflow.createRun()"
+        },
+        {
+          "text": "const observation = observeRun(monitor, run, {",
+          "kind": "added"
+        },
+        {
+          "text": "  source,",
+          "kind": "added"
+        },
+        {
+          "text": "  guardedSteps: guardedStepIds(workflow),",
+          "kind": "added"
+        },
+        {
+          "text": "  onEvent: record,",
+          "kind": "added"
+        },
+        {
+          "text": "})",
+          "kind": "added"
+        },
+        {
+          "text": "const started = await run.start({ inputData: { incidentId: incident.id } })"
         }
       ],
       "edges": [
@@ -169,7 +226,9 @@
           "kind": "decision",
           "column": 1,
           "row": 3,
-          "note": "picks the next tool, or stops"
+          "note": "picks the next tool, or stops",
+          "anchor": "const agent = new Agent({",
+          "anchorFile": "responder.ts"
         },
         {
           "id": "readRunbook",
@@ -241,6 +300,70 @@
           "column": 1,
           "row": 7,
           "note": "the run is over"
+        }
+      ],
+      "integration": [
+        {
+          "text": "const tools = createTools(incident)",
+          "kind": "removed"
+        },
+        {
+          "text": "const monitor = createMonitor(spec)",
+          "kind": "added"
+        },
+        {
+          "text": "const source = createTraceSource({ runId: options.runId })",
+          "kind": "added"
+        },
+        {
+          "text": "const tools = guardTools(monitor, createTools(incident), {",
+          "kind": "added"
+        },
+        {
+          "text": "  source,",
+          "kind": "added"
+        },
+        {
+          "text": "  onEvent: record,",
+          "kind": "added"
+        },
+        {
+          "text": "})",
+          "kind": "added"
+        },
+        {
+          "text": "const agent = new Agent({"
+        },
+        {
+          "text": "  id: 'oncall-responder',"
+        },
+        {
+          "text": "  model: MODEL,"
+        },
+        {
+          "text": "  tools,"
+        },
+        {
+          "text": "})"
+        },
+        {
+          "text": "const observation = observeRun(monitor, {}, {",
+          "kind": "added"
+        },
+        {
+          "text": "  source,",
+          "kind": "added"
+        },
+        {
+          "text": "  onEvent: record,",
+          "kind": "added"
+        },
+        {
+          "text": "})",
+          "kind": "added"
+        },
+        {
+          "text": "await agent.generate(PROMPT(incident), { maxSteps: options.maxSteps ?? 10 })"
         }
       ],
       "edges": [

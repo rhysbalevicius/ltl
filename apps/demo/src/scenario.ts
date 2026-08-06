@@ -11,7 +11,12 @@ export type DefinitionNode = {
   column: number
   row: number
   note?: string
+  anchor?: string
+  anchorFile?: string
 }
+
+/** One line of the before-and-after the code panel draws: unmarked lines are code the reader already had. */
+export type IntegrationLine = { text: string; kind?: 'added' | 'removed' }
 
 export type DefinitionEdge = {
   from: string
@@ -27,6 +32,7 @@ export type Definition = {
   description: string
   initial: string
   approval?: string
+  integration: readonly IntegrationLine[]
   nodes: readonly DefinitionNode[]
   edges: readonly DefinitionEdge[]
 }

@@ -6,7 +6,7 @@ import { describeFormula } from '@rhysbalevicius/ltl-core'
 import type { Rule } from '@rhysbalevicius/ltl-core'
 import { run as ltl } from '@rhysbalevicius/ltl-cli'
 import { HITL_01, LIFE_01, OPS_01, SAFE_01, SEC_01, SPEC } from './rules.js'
-import { record, TRACES, writeScenarios } from './record.js'
+import { record, TRACES, writeScenarios, writeSource } from './record.js'
 
 const ROOT = dirname(dirname(dirname(fileURLToPath(import.meta.url))))
 const ARTIFACTS = join(ROOT, 'apps', 'demo', 'public', 'demo')
@@ -69,6 +69,7 @@ async function recordCorpus(): Promise<number> {
     if (name.endsWith('.jsonl')) cpSync(join(TRACES, name), join(ARTIFACTS, name))
   }
   writeScenarios(ARTIFACTS, recorded)
+  writeSource(ARTIFACTS)
 
   out(`  artifacts written to ${DIM}${relative(ROOT, ARTIFACTS)}${OFF}`)
   return result.code

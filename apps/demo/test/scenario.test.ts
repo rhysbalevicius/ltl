@@ -16,6 +16,7 @@ const sound = {
       label: 'd',
       description: '',
       initial: 'a',
+      integration: [{ text: 'const guarded = guardTools(monitor, tools)', kind: 'added' }],
       nodes: [{ id: 'a', label: 'a', kind: 'step', stepId: 'a', column: 0, row: 0 }],
       edges: [],
     },

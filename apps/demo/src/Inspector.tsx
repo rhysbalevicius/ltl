@@ -35,7 +35,7 @@ export function Inspector({ definition, session, seq, nodeId, run, onAnswer }: I
   const node = nodeId === undefined ? undefined : nodeOf(definition, nodeId)
 
   return (
-    <section className="flex h-40 shrink-0 gap-6 overflow-y-auto border-t border-edge bg-rail/40 px-4 py-3">
+    <div className="flex min-h-0 flex-1 gap-6 overflow-y-auto px-4 py-3">
       <div className="min-w-0 flex-1">
         <span className="silkscreen">event {seq}</span>
         {event === undefined ? (
@@ -107,6 +107,6 @@ export function Inspector({ definition, session, seq, nodeId, run, onAnswer }: I
           </div>
         </div>
       )}
-    </section>
+    </div>
   )
 }

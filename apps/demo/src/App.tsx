@@ -1,4 +1,7 @@
 import { ReactFlowProvider } from '@xyflow/react'
+import { IntegrationView, SourceView } from './Code.js'
+import { loadSource } from './source.js'
+import type { SourceIndex } from './source.js'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArtifactError } from './artifact.js'
 import { Graph } from './Graph.js'
@@ -69,6 +72,9 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
   const [pinnedRule, setPinnedRule] = useState<string | undefined>(undefined)
   const [picked, setPicked] = useState<string | undefined>(undefined)
   const [rails, setRails] = useState(!compact)
+  const [tab, setTab] = useState<'event' | 'definition' | 'guard'>('event')
+  const [source, setSource] = useState<SourceIndex | undefined>(undefined)
+  const [sourceProblem, setSourceProblem] = useState<string | undefined>(undefined)
 
   const health = useLiveHealth()
   const live = useLiveRun()
@@ -85,6 +91,14 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
       .then(setCorpus)
       .catch((error: unknown) => setProblem(messageOf(error)))
   }, [artifacts])
+
+  // The source is a third of the artifacts and is wanted by a minority of visits, so it arrives when it is first asked for.
+  useEffect(() => {
+    if (tab === 'event' || source !== undefined || sourceProblem !== undefined) return
+    loadSource(artifacts ?? directoryFromSearch(window.location.search) ?? DEMO)
+      .then(setSource)
+      .catch((error: unknown) => setSourceProblem(messageOf(error)))
+  }, [artifacts, source, sourceProblem, tab])
 
   const go = useCallback(
     (next: ViewRoute) => {
@@ -316,14 +330,56 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
                   onPlay={setPlaying}
                 />
 
-                <Inspector
-                  definition={definition}
-                  session={session}
-                  seq={seq}
-                  {...(focusNode === undefined ? {} : { nodeId: focusNode })}
-                  {...(focusNode === undefined ? {} : { run: state.nodes.get(focusNode) })}
-                  {...(session.mode === 'live' ? { onAnswer: live.answer } : {})}
-                />
+                <section
+                  className={`flex shrink-0 flex-col border-t border-edge bg-rail/40 transition-[height] ${
+                    tab === 'event' ? 'h-40' : 'h-80'
+                  }`}
+                >
+                  <div className="flex shrink-0 items-center gap-1 border-b border-edge px-3 py-1">
+                    {(
+                      [
+                        ['event', 'event'],
+                        ['definition', focusNode === undefined ? 'the code' : `the code · ${focusNode}`],
+                        ['guard', 'what the guard added'],
+                      ] as const
+                    ).map(([id, label]) => (
+                      <button
+                        key={id}
+                        type="button"
+                        className={`silkscreen px-2 py-1 ${tab === id ? 'text-ink' : 'hover:text-ink'}`}
+                        onClick={() => setTab(id)}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+
+                  {tab === 'event' && (
+                    <Inspector
+                      definition={definition}
+                      session={session}
+                      seq={seq}
+                      {...(focusNode === undefined ? {} : { nodeId: focusNode })}
+                      {...(focusNode === undefined ? {} : { run: state.nodes.get(focusNode) })}
+                      {...(session.mode === 'live' ? { onAnswer: live.answer } : {})}
+                    />
+                  )}
+
+                  {tab === 'guard' && <IntegrationView definition={definition} />}
+
+                  {tab === 'definition' &&
+                    (source === undefined ? (
+                      <div className="flex flex-1 items-center justify-center">
+                        <p className="silkscreen">{sourceProblem ?? 'loading the source'}</p>
+                      </div>
+                    ) : (
+                      <SourceView
+                        index={source}
+                        definition={definition}
+                        {...(focusNode === undefined ? {} : { nodeId: focusNode })}
+                      />
+                    ))}
+                </section>
               </>
             )}
           </div>
