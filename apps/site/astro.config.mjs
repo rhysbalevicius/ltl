@@ -18,6 +18,8 @@ export default defineConfig({
       title: 'ltl',
       description: 'Runtime verification for Mastra agents and workflows: stop a violating side effect before it happens.',
       customCss: ['./src/styles/site.css'],
+      // iOS ignores the SVG and its colour-scheme query, so the home-screen icon is a flat PNG of the same mark.
+      head: [{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: `${base.replace(/\/$/, '')}/apple-touch-icon.png` } }],
       social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/rhysbalevicius/ltl' }],
       sidebar: [
         { label: 'The demo', link: '/demo', attrs: { target: '_self' } },

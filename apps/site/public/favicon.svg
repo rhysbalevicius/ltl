@@ -1,8 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="#0d0f11"/>
-  <g fill="none" stroke="#4ade80" stroke-width="2.5" stroke-linecap="square">
-    <path d="M7 6v20h6"/>
-    <path d="M17 6v20"/>
-    <path d="M22 10h8M26 10v16"/>
-  </g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="ltl">
+  <!--
+    A pulse on a signal trace: the subject is a run plotted against discrete time, which is what a logic analyser draws.
+    Colours are presentation attributes with the media query only overriding them, so a renderer that strips <style> gets
+    the dark variant rather than an empty box.
+  -->
+  <rect width="32" height="32" rx="7" fill="#3fb98f"/>
+  <path fill="none" stroke="#0e1319" stroke-width="4" d="M4 22h7V11h10v11h7"/>
+  <style>
+    @media (prefers-color-scheme: light) {
+      rect { fill: #1c7f5c }
+      path { stroke: #fbfcfd }
+    }
+  </style>
 </svg>
