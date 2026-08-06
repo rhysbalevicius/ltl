@@ -8,6 +8,15 @@ import { openSolver, SolverUnavailable } from './solve.js'
 
 export type { Alphabet, FieldAlphabet } from './alphabet.js'
 export { alphabetOf } from './alphabet.js'
+export type { CtlReport, CtlResult, Witness as CtlWitness } from './ctl.js'
+export {
+  checkCtl,
+  containsExistential,
+  CUSTOM_PREDICATE_MESSAGE,
+  labelGraph,
+  linearOperatorMessage,
+  PAYLOAD_MATCHER_MESSAGE,
+} from './ctl.js'
 export type { AnalyzeOptions, ConsistencyReport, Finding, VacuityReport, Witness, WitnessReport } from './analysis.js'
 export { analyzeConsistency, analyzeVacuity, synthesizeWitness } from './analysis.js'
 export type { Encoding } from './encode.js'

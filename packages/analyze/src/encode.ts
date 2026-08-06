@@ -182,6 +182,12 @@ export function encode(alphabet: Alphabet, horizon: number): Encoding {
         for (let j = position; j <= last; j += 1) window.push(at(formula.operand, j))
         return or(...window)
       }
+      case 'quantified':
+        // Quantified rules never reach the trace encoder: verification dispatches them to the graph checker, and the
+        // bounded-satisfiability analyses have no branching model to quantify over.
+        throw new Error(
+          'a quantified formula has no trace encoding — path quantifiers are checked against the workflow graph, not against event sequences',
+        )
     }
   }
 
