@@ -1,7 +1,7 @@
 {
   "name": "@rhysbalevicius/ltl-examples",
   "version": "0.1.0",
-  "description": "The demo: a treasury agent and workflow guarded by ltl, the recorded corpus they produce, and the staged script.",
+  "description": "The demo: an incident-response workflow and an on-call responder guarded by ltl, the recorded corpus they produce, and the live server.",
   "license": "MIT",
   "type": "module",
   "private": true,
@@ -9,7 +9,8 @@
     "demo": "tsx --conditions=ltl-source src/demo.ts",
     "record": "tsx --conditions=ltl-source src/record.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit -p tsconfig.json"
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "serve": "tsx --conditions=ltl-source src/server.ts"
   },
   "dependencies": {
     "@rhysbalevicius/ltl-cli": "workspace:*",
