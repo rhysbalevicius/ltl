@@ -15,6 +15,13 @@ export type Check = {
   description: string
   mode?: Action
   label: string
+  /**
+   * The tool this check is scoped to, when it is scoped to one.
+   *
+   * Carried rather than left inside the closure so a rule set can be read: `lintNames` cross-references what a spec names
+   * against what actually exists, and a check whose subject is only recoverable by parsing its label is not readable.
+   */
+  tool?: string
   initial: unknown
   step(state: unknown, event: TraceEvent): { state: unknown; verdict: AutomatonVerdict }
   resolve(state: unknown, outcome: RunOutcome): AutomatonVerdict
@@ -38,6 +45,7 @@ type Definition<S extends Violable> = {
   label: string
   description: string
   options: CheckOptions
+  tool?: string
   initial: S
   step(state: S, event: TraceEvent): S
   cause?(state: S, event: TraceEvent): TraceEvent
@@ -77,6 +85,7 @@ function define<S extends Violable>(definition: Definition<S>): Check {
     id: options.id ?? `CHECK/${definition.family}/${definition.parts.map(slug).join('/')}`,
     description: options.description ?? definition.description,
     label: definition.label,
+    ...(definition.tool === undefined ? {} : { tool: definition.tool }),
     initial: definition.initial,
     step: (state, event) => {
       const previous = state as S
@@ -121,6 +130,7 @@ export const Checks = {
     return define<LoopState>({
       family: 'loop',
       parts: tool === undefined ? [String(n)] : [tool, String(n)],
+      ...(tool === undefined ? {} : { tool }),
       label: tool === undefined ? `loop(n=${n})` : `loop(${tool}, n=${n})`,
       description:
         tool === undefined
@@ -149,6 +159,7 @@ export const Checks = {
     return define<DuplicateState>({
       family: 'duplicate-call',
       parts: tool === undefined ? [String(window)] : [tool, String(window)],
+      ...(tool === undefined ? {} : { tool }),
       label: tool === undefined ? `duplicateCall(window=${window})` : `duplicateCall(${tool}, window=${window})`,
       description:
         tool === undefined
@@ -175,6 +186,7 @@ export const Checks = {
     return define<BudgetState>({
       family: 'call-budget',
       parts: tool === undefined ? [String(max)] : [tool, String(max)],
+      ...(tool === undefined ? {} : { tool }),
       label: tool === undefined ? `callBudget(max=${max})` : `callBudget(${tool}, max=${max})`,
       description:
         tool === undefined

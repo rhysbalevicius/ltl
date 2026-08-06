@@ -67,7 +67,7 @@ const FILES = pagesUnder('.').sort()
 const PRELUDE_LINES = `
 import {
   checkTrace, Checks, createMonitor, describeFormula, DEFAULT_WITHIN, formulaSchema, formulaToJSON,
-  lintRules, LTL, P, parseFormula, Patterns, Presets,
+  lintNames, lintRules, LTL, P, parseFormula, Patterns, Presets,
 } from '@rhysbalevicius/ltl-core'
 import type {
   Action, Formula, FormulaJson, Matcher, MonitorSpec, Rule, TraceEvent, TraceEventKind,
