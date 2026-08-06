@@ -178,6 +178,54 @@ describe('recording a real run', () => {
   })
 })
 
+describe('an unguarded suspension is a complete cycle in the trace', () => {
+  it('emits run.resume when the suspended step starts again', async () => {
+    // A resume is a run-level fact: with no guard in front of the step, the observer is the only thing positioned to see
+    // it, and the human-approval preset reads the event it emits.
+    const gate = createStep({
+      id: 'gate',
+      inputSchema: z.object({ n: z.number() }),
+      outputSchema: z.object({ n: z.number() }),
+      resumeSchema: z.object({ ok: z.boolean() }),
+      execute: async ({ inputData, resumeData, suspend }) => {
+        if ((resumeData as { ok?: boolean } | undefined)?.ok === true) return { n: inputData.n }
+        return (await suspend({})) as unknown as { n: number }
+      },
+    })
+    const workflow = createWorkflow({
+      id: 'plain-gate',
+      inputSchema: z.object({ n: z.number() }),
+      outputSchema: z.object({ n: z.number() }),
+    })
+      .then(gate)
+      .commit()
+    new Mastra({ storage: new InMemoryStore(), workflows: { 'plain-gate': workflow }, logger: false })
+
+    const monitor = createMonitor({ rules: [] })
+    const events: TraceEvent[] = []
+    const run = await workflow.createRun()
+    const observation = observeRun(monitor, run, {
+      source: createTraceSource({ runId: 'plain-gate-run', now: () => 0 }),
+      onEvent: (event) => events.push(event),
+    })
+
+    const suspended = await run.start({ inputData: { n: 1 } })
+    expect(suspended.status).toBe('suspended')
+    const finished = await run.resume({ step: 'gate', resumeData: { ok: true } })
+    observation.settle(finished)
+
+    expect(events.map((event) => `${event.kind} ${event.name ?? ''}`.trim())).toEqual([
+      'step.start gate',
+      'run.suspend',
+      'run.resume',
+      'step.start gate',
+      'step.finish gate',
+      'run.finish',
+    ])
+    expect(events.map((event) => event.seq)).toEqual(events.map((_, index) => index))
+  })
+})
+
 describe('the observer stays out of the guards way', () => {
   it('emits no step events for steps a guard already covers', async () => {
     const monitor = createMonitor({ rules: [] })

@@ -80,6 +80,7 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
   const guarded = new Set(options.guardedSteps ?? [])
   const events: TraceEvent[] = []
   const settled = new Set<string>()
+  const suspended = new Set<string>()
   let outcome: RunOutcome | undefined
   let detach: (() => void) | undefined
 
@@ -95,7 +96,7 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
     if (resolved === undefined || outcome !== undefined) return outcome
     outcome = resolved
     commit(source.lifecycle('run.finish', { status }))
-    options.onFinish?.(resolved, monitor.finish(resolved))
+    options.onFinish?.(resolved, monitor.finish(resolved, source.runId))
     detach?.()
     return resolved
   }
@@ -109,7 +110,10 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
     if (type === 'workflow-step-suspended' || type === 'workflow-execution-suspended') {
       // A guarded step announces its own pause, because it is the thing that decided to pause.
       const id = stepIdOf(payload)
-      if (id === undefined || !guarded.has(id)) commit(source.lifecycle('run.suspend', { step: id }))
+      if (id === undefined || !guarded.has(id)) {
+        commit(source.lifecycle('run.suspend', { step: id }))
+        if (id !== undefined) suspended.add(id)
+      }
       return
     }
 
@@ -127,6 +131,9 @@ export function observeRun(monitor: Monitor, run: unknown, options: ObserveRunOp
     if (type === 'workflow-step-start' || type === 'step-start') {
       const id = stepIdOf(payload)
       if (id === undefined || guarded.has(id)) return
+      // A suspended step starting again is the run resuming — a run-level fact only the guard would otherwise announce,
+      // and the human-approval preset reads it.
+      if (suspended.delete(id)) commit(source.lifecycle('run.resume', { step: id }))
       settled.delete(id)
       commit(source.stepStart(id, payload))
       return
