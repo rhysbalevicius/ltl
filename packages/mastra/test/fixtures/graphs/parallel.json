@@ -1,0 +1,66 @@
+{
+  "nodes": [
+    {
+      "id": "n0",
+      "kind": "step",
+      "stepId": "intake"
+    },
+    {
+      "id": "n1",
+      "kind": "fork"
+    },
+    {
+      "id": "n2",
+      "kind": "step",
+      "stepId": "audit"
+    },
+    {
+      "id": "n3",
+      "kind": "step",
+      "stepId": "archive"
+    },
+    {
+      "id": "n4",
+      "kind": "join"
+    },
+    {
+      "id": "n5",
+      "kind": "step",
+      "stepId": "done"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "from": "n1",
+      "to": "n3"
+    },
+    {
+      "from": "n2",
+      "to": "n4"
+    },
+    {
+      "from": "n3",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "to": "n5"
+    },
+    {
+      "from": "n5",
+      "to": "n5"
+    }
+  ],
+  "initial": "n0",
+  "conventions": [
+    "terminal-self-loop"
+  ]
+}

@@ -27,5 +27,7 @@ export {
 } from './policy.js'
 export type { TraceSource, TraceSourceOptions } from './trace.js'
 export { createTraceSource, payloadHash } from './trace.js'
+export type { ExtractOptions } from './extract.js'
+export { extractWorkflowGraph, PARALLEL_ARMS_WARNING } from './extract.js'
 export { fromWorkflowState } from './state.js'
 export { widenSchema } from './schema.js'

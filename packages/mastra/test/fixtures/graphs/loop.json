@@ -1,0 +1,41 @@
+{
+  "nodes": [
+    {
+      "id": "n0",
+      "kind": "step",
+      "stepId": "work"
+    },
+    {
+      "id": "n1",
+      "kind": "step",
+      "stepId": "poll"
+    },
+    {
+      "id": "n2",
+      "kind": "step",
+      "stepId": "done"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "from": "n2",
+      "to": "n2"
+    }
+  ],
+  "initial": "n0",
+  "conventions": [
+    "terminal-self-loop"
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "nodes": [
+    {
+      "id": "n0",
+      "kind": "step",
+      "stepId": "triage"
+    },
+    {
+      "id": "n1",
+      "kind": "fork"
+    },
+    {
+      "id": "n2",
+      "kind": "step",
+      "stepId": "fast"
+    },
+    {
+      "id": "n3",
+      "kind": "step",
+      "stepId": "slow"
+    },
+    {
+      "id": "n4",
+      "kind": "join"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n2"
+    },
+    {
+      "from": "n1",
+      "to": "n3"
+    },
+    {
+      "from": "n2",
+      "to": "n4"
+    },
+    {
+      "from": "n3",
+      "to": "n4"
+    },
+    {
+      "from": "n4",
+      "to": "n4"
+    }
+  ],
+  "initial": "n0",
+  "conventions": [
+    "terminal-self-loop"
+  ]
+}

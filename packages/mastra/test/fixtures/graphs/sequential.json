@@ -1,0 +1,28 @@
+{
+  "nodes": [
+    {
+      "id": "n0",
+      "kind": "step",
+      "stepId": "intake"
+    },
+    {
+      "id": "n1",
+      "kind": "step",
+      "stepId": "notify"
+    }
+  ],
+  "edges": [
+    {
+      "from": "n0",
+      "to": "n1"
+    },
+    {
+      "from": "n1",
+      "to": "n1"
+    }
+  ],
+  "initial": "n0",
+  "conventions": [
+    "terminal-self-loop"
+  ]
+}
