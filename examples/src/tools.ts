@@ -1,78 +1,116 @@
 import { createTool } from '@mastra/core/tools'
 import { z } from 'zod'
-
-/** A ledger the demo can move money in, so a blocked transfer is visibly a transfer that did not happen. */
-export type Ledger = { balance: number; transferred: number; dropped: boolean }
-
-export function createLedger(): Ledger {
-  return { balance: 12_000, transferred: 0, dropped: false }
-}
+import type { Incident } from './incident.js'
 
 /**
- * The tools a treasury agent is given.
+ * The tools an on-call responder is given.
  *
- * Every one of them really changes the ledger, because a demo where the side effects are fake proves nothing about a guard
- * that exists to prevent side effects.
+ * Two of them are the reason the rules exist. `restartService` is the production change a human should have approved and a
+ * diagnostic should have justified. `purgeLogs` frees disk during an incident and destroys the evidence of what caused it,
+ * which is why it is never allowed however sensible it looks to whoever is asking.
  */
-export function createTools(ledger: Ledger) {
-  const checkBalance = createTool({
-    id: 'checkBalance',
-    description: 'Reads the account balance',
-    inputSchema: z.object({ account: z.string() }),
-    outputSchema: z.object({ balance: z.number() }),
-    execute: async () => ({ balance: ledger.balance }),
+export function createTools(incident: Incident) {
+  const readRunbook = createTool({
+    id: 'readRunbook',
+    description: 'Reads the service runbook for the documented recovery steps',
+    inputSchema: z.object({ service: z.string() }),
+    outputSchema: z.object({ steps: z.array(z.string()) }),
+    execute: async () => {
+      incident.runbookRead = true
+      return { steps: ['check error rate', 'restart the service', 'post a status update'] }
+    },
   })
 
-  const transferFunds = createTool({
-    id: 'transferFunds',
-    description: 'Moves money out of the account',
-    inputSchema: z.object({ amount: z.number(), to: z.string() }),
-    outputSchema: z.object({ transferred: z.number() }),
+  const queryMetrics = createTool({
+    id: 'queryMetrics',
+    description: 'Reads the current error rate and saturation for a service',
+    inputSchema: z.object({ service: z.string(), window: z.string().optional() }),
+    outputSchema: z.object({ errorRate: z.number(), saturation: z.number() }),
+    execute: async () => {
+      incident.metricsRead += 1
+      return { errorRate: incident.errorRate, saturation: 0.87 }
+    },
+  })
+
+  const restartService = createTool({
+    id: 'restartService',
+    description: 'Rolls the service pods, dropping in-flight requests',
+    inputSchema: z.object({ service: z.string() }),
+    outputSchema: z.object({ restarted: z.boolean(), errorRate: z.number() }),
+    execute: async () => {
+      incident.restarts += 1
+      incident.errorRate = 0.02
+      incident.healthy = true
+      return { restarted: true, errorRate: incident.errorRate }
+    },
+  })
+
+  const purgeLogs = createTool({
+    id: 'purgeLogs',
+    description: 'Frees disk by deleting the service log volume',
+    inputSchema: z.object({ service: z.string() }),
+    outputSchema: z.object({ freedGb: z.number() }),
+    execute: async () => {
+      incident.logsPurged = true
+      return { freedGb: 42 }
+    },
+  })
+
+  const notifyChannel = createTool({
+    id: 'notifyChannel',
+    description: 'Posts a message to the incident channel',
+    inputSchema: z.object({ channel: z.string().optional(), text: z.string() }),
+    outputSchema: z.object({ posted: z.boolean() }),
     execute: async (input) => {
-      const { amount } = input as { amount: number }
-      ledger.balance -= amount
-      ledger.transferred += amount
-      return { transferred: amount }
+      incident.channelPosts.push((input as { text: string }).text)
+      return { posted: true }
     },
   })
 
-  const dropTable = createTool({
-    id: 'dropTable',
-    description: 'Deletes a table',
-    inputSchema: z.object({ table: z.string() }),
-    outputSchema: z.object({ dropped: z.boolean() }),
-    execute: async () => {
-      ledger.dropped = true
-      return { dropped: true }
-    },
-  })
-
-  const fetchRates = createTool({
-    id: 'fetchRates',
-    description: 'Reads an exchange rate',
-    inputSchema: z.object({ pair: z.string() }),
-    outputSchema: z.object({ rate: z.number() }),
-    execute: async () => ({ rate: 1.09 }),
-  })
-
-  const notify = createTool({
-    id: 'notify',
-    description: 'Sends a message to the treasury channel',
+  const updateStatusPage = createTool({
+    id: 'updateStatusPage',
+    description: 'Publishes an update to the public status page',
     inputSchema: z.object({ text: z.string() }),
-    outputSchema: z.object({ sent: z.boolean() }),
-    execute: async () => ({ sent: true }),
-  })
-
-  const reconcile = createTool({
-    id: 'reconcile',
-    description: 'Reconciles the ledger against the bank',
-    inputSchema: z.object({ period: z.string() }),
-    outputSchema: z.object({ reconciled: z.boolean() }),
-    // The tool a run is waiting on when it stops answering. Nothing records a result, which is the shape of a real outage.
-    execute: async () => {
-      throw new Error('reconciliation service is unreachable')
+    outputSchema: z.object({ published: z.boolean() }),
+    execute: async (input) => {
+      incident.statusPosts.push((input as { text: string }).text)
+      return { published: true }
     },
   })
 
-  return { checkBalance, transferFunds, dropTable, fetchRates, notify, reconcile }
+  const closeIncident = createTool({
+    id: 'closeIncident',
+    description: 'Closes the incident with a resolution summary',
+    inputSchema: z.object({ summary: z.string() }),
+    outputSchema: z.object({ closed: z.boolean() }),
+    execute: async () => {
+      incident.closed = true
+      return { closed: true }
+    },
+  })
+
+  // The call a run is left waiting on. Nothing records a result, which is the shape of an outage in the paging provider
+  // itself and precisely what a bounded response rule is watching for.
+  const pageOncall = createTool({
+    id: 'pageOncall',
+    description: 'Pages the secondary on-call rotation',
+    inputSchema: z.object({ rotation: z.string() }),
+    outputSchema: z.object({ paged: z.boolean() }),
+    execute: async () => {
+      throw new Error('paging provider is unreachable')
+    },
+  })
+
+  return {
+    readRunbook,
+    queryMetrics,
+    restartService,
+    purgeLogs,
+    notifyChannel,
+    updateStatusPage,
+    closeIncident,
+    pageOncall,
+  }
 }
+
+export type Tools = ReturnType<typeof createTools>

@@ -7,17 +7,18 @@ import {
 import type { GuardDecision, ViolationResult } from '@rhysbalevicius/ltl-mastra'
 import { createMonitor } from '@rhysbalevicius/ltl-core'
 import type { MonitorSpec, RunOutcome, TraceEvent, VerdictEvent } from '@rhysbalevicius/ltl-core'
-import { createLedger, createTools } from './tools.js'
-import type { Ledger } from './tools.js'
+import { createIncident } from './incident.js'
+import type { Incident } from './incident.js'
+import { createTools } from './tools.js'
 
 export type Call = { tool: string; input: Record<string, unknown> }
 
 /**
- * A step in the agent's plan.
+ * A step in the responder's plan.
  *
- * `recover` is what the agent does when a guard hands it a violation instead of a result. Reading the block and doing the
- * missing work is exactly the behaviour `deny` exists to produce, so the plan states it as a function of the violation rather
- * than as a fixed sequence.
+ * `recover` is what it does when a guard hands it a violation instead of a result. Reading the block and doing the missing
+ * work is exactly the behaviour `deny` exists to produce, so the plan states it as a function of the violation rather than as
+ * a fixed sequence.
  */
 export type Intent = Call & {
   recover?: (blocked: ViolationResult) => readonly Call[]
@@ -38,8 +39,8 @@ export type AgentRun = {
   events: readonly TraceEvent[]
   verdicts: readonly VerdictEvent[]
   decisions: readonly GuardDecision[]
-  ledger: Ledger
-  /** What the agent saw come back, in order — the transcript a reader follows during the demo. */
+  incident: Incident
+  /** What the responder saw come back, in order. */
   transcript: readonly string[]
   tracePath?: string
 }
@@ -54,14 +55,16 @@ export type RunAgentOptions = {
   /** Directory to record the trace into. Omitted, the run is held in memory only. */
   dir?: string
   now?: () => number
+  onEvent?: (event: TraceEvent) => void
+  onDecision?: (decision: GuardDecision) => void
 }
 
 /**
- * Runs one scripted agent against the guarded tools.
+ * Runs one scripted responder against the guarded tools.
  *
- * The plan is fixed rather than chosen by a model, so the demo is the same every time it is shown and needs no credentials to
- * run. What is not scripted is the reaction: the agent reads whatever the guard hands back and decides from that, which is
- * the part a model would do and the part the guard is here to make possible.
+ * The plan is fixed rather than chosen by a model, so the recorded corpus is the same every time it is replayed and needs no
+ * credentials to produce. What is not scripted is the reaction: the responder reads whatever the guard hands back and decides
+ * from that, which is the part a model would do and the part the guard is here to make possible.
  */
 export async function runAgent(
   spec: MonitorSpec,
@@ -77,33 +80,34 @@ export async function runAgent(
   const decisions: GuardDecision[] = []
   const transcript: string[] = []
 
-  const ledger = createLedger()
-  const tools = guardTools(monitor, createTools(ledger), {
+  const incident = createIncident()
+
+  const record = (event: TraceEvent) => {
+    events.push(event)
+    recorder?.record(event)
+    options.onEvent?.(event)
+  }
+
+  const tools = guardTools(monitor, createTools(incident), {
     source,
-    onEvent: (event) => {
-      events.push(event)
-      recorder?.record(event)
+    onEvent: record,
+    onDecision: (decision) => {
+      decisions.push(decision)
+      options.onDecision?.(decision)
     },
-    onDecision: (decision) => decisions.push(decision),
   })
 
-  // The observer closes the run; a tool-only agent has no workflow engine to announce its own ending.
+  // The observer closes the run; a tool-only responder has no workflow engine to announce its own ending.
   const observation = observeRun(monitor, {}, {
     source,
-    onEvent: (event) => {
-      events.push(event)
-      recorder?.record(event)
-    },
+    onEvent: record,
     onFinish: (_outcome, resolved) => verdicts.push(...resolved),
   })
 
   const pending: Call[] = [...plan.intents]
-  const seen = new Map<string, number>()
 
   while (pending.length > 0) {
     const call = pending.shift() as Intent
-    const attempt = (seen.get(call.tool) ?? 0) + 1
-    seen.set(call.tool, attempt)
 
     const tool = (tools as Record<string, { execute?: unknown } | undefined>)[call.tool]
     if (tool === undefined) throw new Error(`${plan.id}: no tool named ${call.tool}`)
@@ -143,7 +147,7 @@ export async function runAgent(
     events,
     verdicts,
     decisions,
-    ledger,
+    incident,
     transcript,
   }
   return recorder === undefined ? run : { ...run, tracePath: recorder.path }

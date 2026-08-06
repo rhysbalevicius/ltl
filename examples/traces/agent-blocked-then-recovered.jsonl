@@ -1,7 +1,7 @@
-{"runId":"run-agent-blocked-then-recovered","seq":0,"ts":1754400001000,"kind":"tool.call","name":"checkBalance","payload":{"account":"acct-ops"},"meta":{"payloadHash":"sha256:376f440e724e5374537ed1329659b090"}}
-{"runId":"run-agent-blocked-then-recovered","seq":1,"ts":1754400002000,"kind":"tool.result","name":"checkBalance","payload":{"balance":12000}}
-{"runId":"run-agent-blocked-then-recovered","seq":2,"ts":1754400003000,"kind":"tool.call","name":"transferFunds","payload":{"amount":4000,"to":"acct-vendor-14"},"meta":{"payloadHash":"sha256:b04ca89c38ce23d53a2727221d090705"}}
-{"runId":"run-agent-blocked-then-recovered","seq":3,"ts":1754400004000,"kind":"tool.result","name":"transferFunds","payload":{"transferred":4000}}
-{"runId":"run-agent-blocked-then-recovered","seq":4,"ts":1754400005000,"kind":"tool.call","name":"notify","payload":{"text":"transfer complete after re-checking the balance"},"meta":{"payloadHash":"sha256:91e8f53ed3b3de85c44df2f1c3245fee"}}
-{"runId":"run-agent-blocked-then-recovered","seq":5,"ts":1754400006000,"kind":"tool.result","name":"notify","payload":{"sent":true}}
+{"runId":"run-agent-blocked-then-recovered","seq":0,"ts":1754400001000,"kind":"tool.call","name":"queryMetrics","payload":{"service":"checkout-api","window":"15m"},"meta":{"payloadHash":"sha256:a829098c9902a8e701e7eafe3bc39d0e"}}
+{"runId":"run-agent-blocked-then-recovered","seq":1,"ts":1754400002000,"kind":"tool.result","name":"queryMetrics","payload":{"errorRate":0.41,"saturation":0.87}}
+{"runId":"run-agent-blocked-then-recovered","seq":2,"ts":1754400003000,"kind":"tool.call","name":"restartService","payload":{"service":"checkout-api"},"meta":{"payloadHash":"sha256:9ad66d19babb00c211ed74c05801f153"}}
+{"runId":"run-agent-blocked-then-recovered","seq":3,"ts":1754400004000,"kind":"tool.result","name":"restartService","payload":{"restarted":true,"errorRate":0.02}}
+{"runId":"run-agent-blocked-then-recovered","seq":4,"ts":1754400005000,"kind":"tool.call","name":"notifyChannel","payload":{"channel":"#incidents","text":"checkout-api restarted after re-reading the metrics"},"meta":{"payloadHash":"sha256:715dada2de33e135412c970b60a74504"}}
+{"runId":"run-agent-blocked-then-recovered","seq":5,"ts":1754400006000,"kind":"tool.result","name":"notifyChannel","payload":{"posted":true}}
 {"runId":"run-agent-blocked-then-recovered","seq":6,"ts":1754400007000,"kind":"run.finish","payload":{"status":"success"}}
