@@ -111,7 +111,7 @@ Counting and repetition, which are not temporal properties. Each accepts `tool`,
 
 | Type | |
 | --- | --- |
-| `Check` | A check as the monitor sees it. |
+| `Check` | A check as the monitor sees it. `tool` carries what it is scoped to, so a rule set can be read rather than parsed out of its own label. |
 | `CheckOptions` | The options every check shares. |
 | `LoopOptions`, `DuplicateCallOptions`, `CallBudgetOptions` | Per-check options. |
 
@@ -128,7 +128,7 @@ Branching-time rules, for [static analysis only](/analysis/verify#branching-time
 
 | Type | |
 | --- | --- |
-| `StepRef` | What a reachability preset accepts in place of a step id. |
+| `StepRef` | What a reachability preset accepts in place of a step: the step itself, its id, a `Matcher`, or a `Formula`. |
 | `ReachabilityOptions` | `{ id, description }`. |
 | `Quantified` | The quantified formula node. |
 | `CtlOp`, `CtlUnaryOp`, `CtlBinaryOp` | The operator names. |

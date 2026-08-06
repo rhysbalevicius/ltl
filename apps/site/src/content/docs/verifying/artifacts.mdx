@@ -45,9 +45,9 @@ its own without the trace beside it.
 ```ts
 type Summary = {
   formatVersion: number
-  rules: RuleManifestEntry[]
-  traces: TraceManifestEntry[]
-  matrix: { rules: string[]; traces: string[]; cells: VerdictStatus[][] }
+  rules: readonly RuleManifestEntry[]
+  traces: readonly TraceManifestEntry[]
+  matrix: { rules: readonly string[]; traces: readonly string[]; cells: readonly (readonly VerdictStatus[])[] }
   counts: Record<VerdictStatus, number>
   contentHash: string
 }

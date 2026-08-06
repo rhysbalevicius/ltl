@@ -8,6 +8,10 @@ sidebar:
 Find the sentence closest to what you mean and take the line beside it. Everything here is a one-liner from
 [the presets](/rules/presets) or [the checks](/rules/checks); the pages after this one explain how they are built.
 
+Tools are named by string below so each line stands alone. Where the tool is in scope, pass the tool itself instead —
+`requireBefore(restartService, queryMetrics)` — and a rename becomes a compile error rather than a rule that silently
+stops firing. [Propositions](/rules/propositions#name-the-tool-or-pass-the-tool) has the argument.
+
 ## Ordering
 
 **"It must not do X until Y has come back."**

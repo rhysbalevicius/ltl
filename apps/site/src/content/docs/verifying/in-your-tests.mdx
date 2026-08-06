@@ -41,6 +41,17 @@ not write one by hand.
 including runs where calls were refused. Holes and repeats are the failure mode this model is most sensitive to and the
 easiest to introduce.
 
+**That the rules are about tools you actually have.**
+
+```ts
+expect(lintNames(SPEC, { tools })).toEqual([])
+```
+
+A rule naming a tool nothing provides can never fire, and it does not announce itself — it reports satisfied forever,
+which reads exactly like a rule that is working. [`lintNames`](/rules/lints#is-this-rule-about-anything) is a warning
+rather than an error precisely so that you get to decide where it bites, and this is the place: one line, run against the
+tools your test already built.
+
 ## When to reach past this
 
 When the traces outlive the test that produced them. A rule set that is edited often wants a corpus of runs it is checked

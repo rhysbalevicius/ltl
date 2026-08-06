@@ -21,6 +21,19 @@ That is the whole rule. `requireBefore(action, prerequisite)` reads the first ar
 *result*, because "before" means the prerequisite finished — an agent that fired off the metrics query and reached for the
 restart while it was still running has not read anything.
 
+Where the tools are in scope, hand it the tools rather than their names:
+
+```ts
+export const SEC_01 = Presets.requireBefore(restartService, queryMetrics, {
+  id: 'SEC-01',
+  description: 'restartService may not run before queryMetrics has returned',
+})
+```
+
+Identical rule, but a typo or a later rename is now a compile error instead of a rule that quietly stops matching.
+[Propositions](/rules/propositions#name-the-tool-or-pass-the-tool) is the full argument, and the cases where a string is
+still the right answer.
+
 ## Hand it to a monitor
 
 ```ts
