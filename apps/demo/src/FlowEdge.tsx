@@ -60,7 +60,7 @@ export function FlowEdge({
         stroke={stroke}
         strokeWidth={data?.current === true ? 2 : taken ? 1.5 : 1}
         strokeDasharray={refused ? '3 3' : DASH[kind]}
-        strokeOpacity={data?.muted === true ? 0.15 : taken || refused ? 0.95 : 0.4}
+        strokeOpacity={data?.muted === true ? 0.15 : taken || refused ? 0.95 : 'var(--stroke-idle)'}
         markerEnd={markerEnd}
       />
       {labelled && (

@@ -4,6 +4,16 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ltl demo</title>
+    <!--
+      The harness has no theme control, so it follows the system — resolved before first paint rather than in React, because
+      a panel that renders dark and then turns light is worse than either.
+    -->
+    <script>
+      const paint = (dark) => document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light')
+      const query = window.matchMedia('(prefers-color-scheme: dark)')
+      paint(query.matches)
+      query.addEventListener('change', (event) => paint(event.matches))
+    </script>
   </head>
   <body>
     <div id="root"></div>

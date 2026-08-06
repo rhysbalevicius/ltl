@@ -23,10 +23,24 @@
   --sl-color-black: #0e1319;
 }
 
+/*
+ * The same ramp, inverted, which is the convention Starlight's own components are written against: in light mode
+ * `--sl-color-white` is the darkest ink and `--sl-color-black` is the page. Setting the whole scale rather than the three
+ * accents keeps the site in the panel's cool slate instead of dropping back to a neutral grey the demo does not share.
+ */
 :root[data-theme='light'] {
   --sl-color-accent-low: #d7f0e5;
   --sl-color-accent: #1c7f5c;
-  --sl-color-accent-high: #10402f;
+  --sl-color-accent-high: #0f4c38;
+  --sl-color-white: #16202b;
+  --sl-color-gray-1: #1d2833;
+  --sl-color-gray-2: #38434f;
+  --sl-color-gray-3: #5b6a7b;
+  --sl-color-gray-4: #8b98a7;
+  --sl-color-gray-5: #ccd6e0;
+  --sl-color-gray-6: #eff3f7;
+  --sl-color-gray-7: #f6f9fb;
+  --sl-color-black: #fbfcfd;
 }
 
 /* A page that is mostly a canvas gets the whole width and no reading column. */

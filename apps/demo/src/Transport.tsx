@@ -76,7 +76,8 @@ export function Transport({ session, lanes, seq, playing, onSeq, onPlay }: Trans
             style={{
               height: tick.seq === seq ? 22 : 12,
               background: STATUS_COLOUR[tick.status],
-              opacity: tick.seq === seq ? 1 : tick.seq < seq ? 0.85 : 0.35,
+              // How faint "already happened" and "not yet" are is a property of the ground they sit on, so the theme sets it.
+              opacity: tick.seq === seq ? 1 : tick.seq < seq ? 'var(--tick-past)' : 'var(--tick-future)',
             }}
             onClick={() => onSeq(tick.seq)}
           >

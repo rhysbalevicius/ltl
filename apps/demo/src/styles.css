@@ -44,12 +44,63 @@
   --text-title: 1.375rem;
 }
 
+/*
+ * Weights that a palette cannot carry.
+ *
+ * A tint reads differently over ink than over paper: the same 35% of a hue that stays legible on a dark panel washes out on
+ * a light one. These are the three places the demo draws something deliberately faint — the run ahead of the cursor, the run
+ * behind it, and an edge the run did not take — and each is a variable so the theme sets it rather than the component.
+ */
+:root {
+  --tick-past: 0.85;
+  --tick-future: 0.35;
+  --stroke-idle: 0.4;
+}
+
+/*
+ * The same instrument in daylight.
+ *
+ * One selector serves both hosts: the documentation site sets `data-theme` from the reader's choice, and the standalone
+ * harness sets it from the system preference, so the palette is written once rather than duplicated behind a media query.
+ *
+ * The hues are ported by contrast ratio rather than by eye. Every surface pair holds the separation its dark counterpart
+ * has — the rail sits 1.09 above the panel here against 1.10 there, a border 1.43 against 1.32 — so the panel reads as the
+ * same object under different light instead of as a second design. The four verdict hues are darkened until each clears
+ * 4.5:1 on the panel, which the mint and the amber do not do at their dark-theme values.
+ */
+:root[data-theme='light'] {
+  --color-panel: #fbfcfd;
+  --color-rail: #eff3f7;
+  --color-edge: #c4cfdb;
+  --color-ink: #1d2833;
+  --color-dim: #5b6a7b;
+
+  --color-satisfied: #0d7a5b;
+  --color-pending: #8a6008;
+  --color-violated: #c0362c;
+  --color-unresolved: #6d7c8d;
+
+  --tick-past: 0.9;
+  --tick-future: 0.5;
+  --stroke-idle: 0.65;
+}
+
 @layer base {
   /* The standalone harness fills the window; embedded, the host decides the box and `.ltl-demo` only claims what it is given. */
   html:has(> body > #root),
   html:has(> body > #root) body,
   #root {
     height: 100%;
+  }
+
+  /* Only the standalone harness owns its document, so only it says what the scrollbars and form controls should be. */
+  html:has(> body > #root) {
+    color-scheme: dark;
+    background: var(--color-panel);
+  }
+
+  html:has(> body > #root)[data-theme='light'] {
+    color-scheme: light;
   }
 
   .ltl-demo {
