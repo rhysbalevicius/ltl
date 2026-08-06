@@ -267,3 +267,141 @@ describe('monitor construction', () => {
     expect(stepped.finish()).toEqual([])
   })
 })
+
+describe('state is partitioned by run id', () => {
+  const approval: Rule = {
+    id: 'SEC-02',
+    description: 'transfer requires a prior approval in this run',
+    formula: LTL.always(LTL.implies(P.toolCall('transfer'), LTL.once(P.toolResult('approve')))),
+  }
+
+  const at = (runId: string, seq: number, kind: TraceEventKind, name: string): TraceEvent => ({
+    runId,
+    seq,
+    ts: seq,
+    kind,
+    name,
+  })
+
+  it('does not let an approval in one run satisfy a prerequisite in another', () => {
+    const monitor = createMonitor({ rules: [approval] })
+    monitor.step(at('run-1', 0, 'tool.result', 'approve'))
+    monitor.step(at('run-2', 0, 'tool.call', 'transfer'))
+
+    expect(monitor.stateFor('run-2')[0]?.status).toBe('violated')
+    expect(monitor.stateFor('run-1')[0]?.status).toBe('satisfied')
+  })
+
+  it('keeps interleaved obligations on their own clocks', () => {
+    const rule: Rule = {
+      id: 'OBS-02',
+      description: 'every a is answered within 2 events of its own run',
+      formula: LTL.always(LTL.implies(P.toolCall('a'), LTL.eventually(P.toolResult('a'), { within: 2 }))),
+    }
+    const monitor = createMonitor({ rules: [rule] })
+
+    monitor.step(at('run-1', 0, 'tool.call', 'a'))
+    // Three run-2 events pass; run-1's window must not advance with them.
+    monitor.step(at('run-2', 0, 'tool.call', 'x'))
+    monitor.step(at('run-2', 1, 'tool.call', 'x'))
+    monitor.step(at('run-2', 2, 'tool.call', 'x'))
+    monitor.step(at('run-1', 1, 'tool.result', 'a'))
+
+    expect(monitor.stateFor('run-1')[0]?.status).toBe('satisfied')
+    expect(monitor.stateFor('run-2')[0]?.status).toBe('satisfied')
+  })
+
+  it('peeks against the candidate run alone', () => {
+    const monitor = createMonitor({ rules: [approval] })
+    monitor.step(at('run-1', 0, 'tool.result', 'approve'))
+
+    const verdicts = monitor.peek(at('run-2', 0, 'tool.call', 'transfer'))
+    expect(verdicts[0]?.status).toBe('violated')
+    expect(monitor.peek(at('run-1', 1, 'tool.call', 'transfer'))).toEqual([])
+  })
+
+  it('finishes one run by name and every run when unnamed, each at most once', () => {
+    const rule: Rule = {
+      id: 'OBS-03',
+      description: 'every a is answered within 5 events',
+      formula: LTL.always(LTL.implies(P.toolCall('a'), LTL.eventually(P.toolResult('a'), { within: 5 }))),
+    }
+    const monitor = createMonitor({ rules: [rule] })
+    monitor.step(at('run-1', 0, 'tool.call', 'a'))
+    monitor.step(at('run-2', 0, 'tool.call', 'a'))
+
+    const first = monitor.finish('completed', 'run-1')
+    expect(first).toHaveLength(1)
+    expect(first[0]?.runId).toBe('run-1')
+    expect(first[0]?.status).toBe('violated')
+    expect(monitor.finish('completed', 'run-1')).toEqual([])
+    expect(monitor.finish('completed', 'missing-run')).toEqual([])
+
+    const rest = monitor.finish('canceled')
+    expect(rest).toHaveLength(1)
+    expect(rest[0]?.runId).toBe('run-2')
+    expect(rest[0]?.status).toBe('unresolved')
+  })
+
+  it('reports the most recently stepped run as the state, and releases a run on request', () => {
+    const monitor = createMonitor({ rules: [approval] })
+    monitor.step(at('run-1', 0, 'tool.result', 'approve'))
+    monitor.step(at('run-2', 0, 'tool.call', 'transfer'))
+    expect(monitor.state[0]?.status).toBe('violated')
+
+    monitor.release('run-2')
+    expect(monitor.state).toStrictEqual(monitor.initialState)
+    expect(monitor.stateFor('run-2')).toStrictEqual(monitor.initialState)
+    expect(monitor.stateFor('run-1')[0]?.status).toBe('satisfied')
+  })
+})
+
+describe('a proposition that throws', () => {
+  const brittle = (message: string): Rule => ({
+    id: 'BRITTLE-01',
+    description: 'never a, judged by a predicate that blows up on b',
+    formula: LTL.always(
+      LTL.not(
+        P.custom('brittle', (event) => {
+          if (event.name === 'b') throw new Error(message)
+          return event.name === 'a'
+        }),
+      ),
+    ),
+  })
+
+  it('reads as a non-match instead of crashing the transition', () => {
+    const monitor = createMonitor({ rules: [brittle('boom')] })
+    expect(() => monitor.step({ runId: 'r', seq: 0, ts: 0, kind: 'tool.call', name: 'b' })).not.toThrow()
+    expect(monitor.state[0]?.status).toBe('satisfied')
+
+    // The predicate still works where it does not throw.
+    monitor.step({ runId: 'r', seq: 1, ts: 1, kind: 'tool.call', name: 'a' })
+    expect(monitor.state[0]?.status).toBe('violated')
+  })
+
+  it('reports the throw through onPredicateError with the rule and the event', () => {
+    const seen: { ruleId: string; message: string; seq: number }[] = []
+    const monitor = createMonitor({
+      rules: [brittle('kaboom')],
+      onPredicateError: (error, context) =>
+        seen.push({ ruleId: context.ruleId, message: (error as Error).message, seq: context.event.seq }),
+    })
+
+    monitor.step({ runId: 'r', seq: 0, ts: 0, kind: 'tool.call', name: 'b' })
+    expect(seen).toEqual([{ ruleId: 'BRITTLE-01', message: 'kaboom', seq: 0 }])
+  })
+
+  it('swallows a hook that itself throws, and stays pure under peek', () => {
+    const monitor = createMonitor({
+      rules: [brittle('pop')],
+      onPredicateError: () => {
+        throw new Error('telemetry died')
+      },
+    })
+    const candidate: TraceEvent = { runId: 'r', seq: 0, ts: 0, kind: 'tool.call', name: 'b' }
+    expect(() => monitor.peek(candidate)).not.toThrow()
+    expect(monitor.state).toStrictEqual(monitor.initialState)
+    expect(() => monitor.step(candidate)).not.toThrow()
+  })
+})

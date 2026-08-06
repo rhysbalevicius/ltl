@@ -192,8 +192,20 @@ export function initialState(program: Program): AutomatonState {
   return { values: program.seeds, tick: 0, obligations: [], violated: false }
 }
 
-/** One pass of the past-time recurrence: every past-definite node's value at this event from its value at the previous one. */
-function recur(program: Program, previous: readonly boolean[], event: TraceEvent, tick: number): boolean[] {
+/**
+ * One pass of the past-time recurrence: every past-definite node's value at this event from its value at the previous one.
+ *
+ * A predicate that throws reads as "does not match" — the same answer a matcher gives a payload it cannot read — so a broken
+ * custom predicate degrades its own proposition instead of crashing the run it was meant to guard. The throw is reported
+ * through `onError` so telemetry can say the rule is broken rather than merely quiet.
+ */
+function recur(
+  program: Program,
+  previous: readonly boolean[],
+  event: TraceEvent,
+  tick: number,
+  onError?: (error: unknown) => void,
+): boolean[] {
   const current = new Array<boolean>(program.nodes.length).fill(false)
 
   for (let index = 0; index < program.nodes.length; index += 1) {
@@ -202,7 +214,12 @@ function recur(program: Program, previous: readonly boolean[], event: TraceEvent
 
     switch (node.kind) {
       case 'atom':
-        current[index] = node.prop.predicate(event)
+        try {
+          current[index] = node.prop.predicate(event) === true
+        } catch (error) {
+          current[index] = false
+          onError?.(error)
+        }
         break
       case 'not':
         current[index] = current[node.operand] !== true
@@ -409,13 +426,18 @@ export type StepOutcome = {
  * A violation latches: the property is falsified, so open obligations are dropped and later events cannot change the outcome.
  * That keeps state constant after failure and makes the verdict stream one transition per property.
  */
-export function stepAutomaton(program: Program, state: AutomatonState, event: TraceEvent): StepOutcome {
+export function stepAutomaton(
+  program: Program,
+  state: AutomatonState,
+  event: TraceEvent,
+  onError?: (error: unknown) => void,
+): StepOutcome {
   if (state.violated) {
     return { state: { ...state, tick: state.tick + 1 }, verdict: { status: 'violated' } }
   }
 
   const tick = state.tick
-  const current = recur(program, state.values, event, tick)
+  const current = recur(program, state.values, event, tick, onError)
 
   const kept: Obligation[] = []
   let cause: AutomatonVerdict['cause']

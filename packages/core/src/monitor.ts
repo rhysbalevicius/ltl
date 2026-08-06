@@ -16,6 +16,12 @@ export type MonitorSpec = {
   onViolation?: Action
   /** Shorthand for a global `'abort'` policy — the demo flag. */
   enforce?: boolean
+  /**
+   * Told when a custom predicate throws. The event still evaluates — the throwing proposition reads as "does not match", the
+   * same answer a matcher gives to a payload it cannot read — so a broken rule degrades a property instead of crashing a run.
+   * The hook is telemetry: it may fire during `peek` as well as `step`, and its own errors are swallowed.
+   */
+  onPredicateError?: (error: unknown, context: { ruleId: string; event: TraceEvent }) => void
 }
 
 export type PropertyState = Readonly<{
@@ -34,14 +40,24 @@ export type Transition = {
 }
 
 export interface Monitor {
-  /** Evaluates a candidate event and discards the resulting state — the enforcement hook. */
+  /** Evaluates a candidate event against its run's committed state and discards the result — the enforcement hook. */
   peek(event: TraceEvent): VerdictEvent[]
-  /** Commits an event. */
+  /** Commits an event to the state of the run named by its `runId`. Runs never see each other's history. */
   step(event: TraceEvent): VerdictEvent[]
-  /** End-of-trace resolution; idempotent, and a no-op when no event was ever committed. */
-  finish(outcome?: RunOutcome): VerdictEvent[]
+  /**
+   * End-of-trace resolution; idempotent per run, and a no-op for a run that never committed an event.
+   *
+   * Naming a `runId` resolves that run alone; omitting it resolves every run this monitor has seen, which is the whole
+   * monitor when only one run ever stepped.
+   */
+  finish(outcome?: RunOutcome, runId?: string): VerdictEvent[]
   /** The pure transition every mode reuses: `(state, event) -> { state, verdicts }`. */
   next(state: MonitorState, event: TraceEvent): Transition
+  /** The committed state of one run; the initial state for a run this monitor has not seen. */
+  stateFor(runId: string): MonitorState
+  /** Drops a run's state. A long-lived guard that outlives its runs calls this after `finish` to keep memory bounded. */
+  release(runId: string): void
+  /** The committed state of the most recently stepped run — the whole story when one run is all there is. */
   readonly state: MonitorState
   readonly initialState: MonitorState
   readonly rules: readonly Rule[]
@@ -56,7 +72,11 @@ type Property = {
   description: string
   mode: Action
   initial: unknown
-  step(state: unknown, event: TraceEvent): { state: unknown; verdict: AutomatonVerdict }
+  step(
+    state: unknown,
+    event: TraceEvent,
+    onError?: (error: unknown) => void,
+  ): { state: unknown; verdict: AutomatonVerdict }
   resolve(state: unknown, outcome: RunOutcome): AutomatonVerdict
 }
 
@@ -73,8 +93,8 @@ function fromRule(rule: Rule, spec: MonitorSpec): Property {
     description: rule.description,
     mode: modeFor(rule, spec),
     initial: initialState(program),
-    step: (state, event) => {
-      const outcome = stepAutomaton(program, state as ReturnType<typeof initialState>, event)
+    step: (state, event, onError) => {
+      const outcome = stepAutomaton(program, state as ReturnType<typeof initialState>, event, onError)
       return { state: outcome.state, verdict: outcome.verdict }
     },
     resolve: (state, outcome) =>
@@ -141,11 +161,23 @@ function verdictOf(
   return verdict
 }
 
+type RunEntry = {
+  state: MonitorState
+  lastEvent: TraceEvent
+  finished: boolean
+}
+
 /**
  * Builds a monitor over a rule set and its native checks.
  *
  * The transition is pure and the state immutable, which is what lets enforcement, replay, timeline scrubbing, and CI batch
  * checking be the same function called in different loops. `peek` is that function with the new state discarded.
+ *
+ * Committed state is partitioned by `runId`: every event advances the state of its own run and no other, so one monitor can
+ * stand in front of interleaved runs without an approval in one run satisfying a prerequisite in another. Verdicts already
+ * carry the run they belong to; partitioning makes the state agree with them. The cost is per-run state that lives until
+ * `release`, and one obligation on adapters: events that belong together must carry the same `runId`, which is what sharing
+ * one trace source between a guard and an observer is for.
  */
 export function createMonitor(spec: MonitorSpec): Monitor {
   const { properties, warnings } = compileSpec(spec)
@@ -156,15 +188,26 @@ export function createMonitor(spec: MonitorSpec): Monitor {
     status: 'satisfied' as VerdictStatus,
   }))
 
-  let committed: MonitorState = initial
-  let lastEvent: TraceEvent | undefined
-  let finished = false
+  const runs = new Map<string, RunEntry>()
+  let lastRunId: string | undefined
+
+  const errorSink = (property: Property, event: TraceEvent) => {
+    const hook = spec.onPredicateError
+    if (hook === undefined) return undefined
+    return (error: unknown) => {
+      try {
+        hook(error, { ruleId: property.id, event })
+      } catch {
+        // Telemetry must never take down the transition it reports on.
+      }
+    }
+  }
 
   const next = (state: MonitorState, event: TraceEvent): Transition => {
     const verdicts: VerdictEvent[] = []
     const nextState = state.map((entry, index) => {
       const property = properties[index] as Property
-      const outcome = property.step(entry.automaton, event)
+      const outcome = property.step(entry.automaton, event, errorSink(property, event))
       const { status, leaning, cause } = outcome.verdict
 
       if (status !== entry.status || leaning !== entry.leaning) {
@@ -178,37 +221,62 @@ export function createMonitor(spec: MonitorSpec): Monitor {
     return { state: nextState, verdicts }
   }
 
+  const stateFor = (runId: string): MonitorState => runs.get(runId)?.state ?? initial
+
+  const finishRun = (entry: RunEntry, outcome: RunOutcome): VerdictEvent[] => {
+    if (entry.finished) return []
+    entry.finished = true
+
+    const verdicts: VerdictEvent[] = []
+    entry.state = entry.state.map((propertyState, index) => {
+      const property = properties[index] as Property
+      const resolved = property.resolve(propertyState.automaton, outcome)
+      verdicts.push(
+        verdictOf(property, entry.lastEvent, resolved.status, undefined, resolved.cause),
+      )
+      return { ruleId: propertyState.ruleId, automaton: propertyState.automaton, status: resolved.status }
+    })
+
+    return verdicts
+  }
+
   return {
     next,
 
-    peek: (event) => next(committed, event).verdicts,
+    stateFor,
+
+    peek: (event) => next(stateFor(event.runId), event).verdicts,
 
     step: (event) => {
-      const transition = next(committed, event)
-      committed = transition.state
-      lastEvent = event
+      const transition = next(stateFor(event.runId), event)
+      const entry = runs.get(event.runId)
+      if (entry === undefined) {
+        runs.set(event.runId, { state: transition.state, lastEvent: event, finished: false })
+      } else {
+        entry.state = transition.state
+        entry.lastEvent = event
+      }
+      lastRunId = event.runId
       return transition.verdicts
     },
 
-    finish: (outcome: RunOutcome = 'completed') => {
-      if (finished || lastEvent === undefined) return []
-      finished = true
-
+    finish: (outcome: RunOutcome = 'completed', runId?: string) => {
+      if (runId !== undefined) {
+        const entry = runs.get(runId)
+        return entry === undefined ? [] : finishRun(entry, outcome)
+      }
       const verdicts: VerdictEvent[] = []
-      committed = committed.map((entry, index) => {
-        const property = properties[index] as Property
-        const resolved = property.resolve(entry.automaton, outcome)
-        verdicts.push(
-          verdictOf(property, lastEvent as TraceEvent, resolved.status, undefined, resolved.cause),
-        )
-        return { ruleId: entry.ruleId, automaton: entry.automaton, status: resolved.status }
-      })
-
+      for (const entry of runs.values()) verdicts.push(...finishRun(entry, outcome))
       return verdicts
     },
 
+    release: (runId) => {
+      runs.delete(runId)
+      if (lastRunId === runId) lastRunId = undefined
+    },
+
     get state() {
-      return committed
+      return lastRunId === undefined ? initial : stateFor(lastRunId)
     },
 
     initialState: initial,
