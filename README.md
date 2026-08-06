@@ -11,15 +11,12 @@ That one rule refuses the call at the interception point and hands the agent the
 
 ## Why temporal logic
 
-Most of what you want to be true of an agent is not a fact about one event. It is a fact about order: the balance was checked *before* the transfer, no edit followed the publish, an escalation got an answer within some number of steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that class of claim — a handful of operators over a sequence of events, where `G` means *at every point in the run*, `O` means *at some earlier point*, and `F<=k` means *within the next k events*. It is worth borrowing because a claim about a run composes and an `if` buried in a tool does not: one sentence becomes a CI check, a live guard, and a line in a report.
+Most rules worth writing are about *order*, not about one event — balance checked before transfer, no edit after publish, a reply within k steps. [Linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic) is the standard notation for that: `G` at every point, `O` at some earlier point, `F<=k` within the next k events.
 
-Claims of that kind come in two families, and which family a rule belongs to decides what a monitor can do about it.
+- **Safety — nothing bad happens.** Broken at one identifiable event, and that event is the one before the side effect. This is the family `deny` and `suspend` can stop.
+- **Liveness — something good eventually happens.** No finite trace refutes it, so every `eventually` here carries a bound: run the clock out and it is a violation, get killed before the deadline and it is `unresolved`.
 
-**Safety — nothing bad happens.** No transfer without a balance check, no write after publish, no ninth tool call. A safety property is broken at one identifiable event, and the run was still fine at the event before it. That is what makes it enforceable rather than merely detectable: the instant the guard can prove the violation is the instant before the side effect, which is where `deny` and `suspend` get their opening.
-
-**Liveness — something good eventually happens.** Every call returns, every escalation is answered, the run does not quietly forget what it started. No finite prefix ever refutes a liveness property, because there is always a longer run in which the thing finally happens — which is why every `eventually` here carries a bound and becomes a countdown rather than an open question. That bound is what makes it checkable: a countdown that runs out is a violation at a nameable event, exactly like a safety property, and a run that finishes normally with one still open is a violation too, because the response really never came. What a bound cannot manufacture is evidence from a run that was killed before its deadline came due — that case reports `unresolved` rather than a verdict it has not earned, and `--strict` is where you decide how much patience the build has.
-
-The reason to check either at run time is that an agent's action sequence is chosen while it runs. No source file contains the order — the order is the output, and it differs on the next run. So the property has to be watched against the events that actually happened, which is what a monitor does and what reading the code, or a test that calls the tools in a fixed order, cannot.
+Either has to be checked while the agent runs, because the order of its actions is the output, not the source.
 
 ## Quickstart
 

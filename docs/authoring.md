@@ -2,7 +2,7 @@
 
 A rule is an id, a description, a formula, and optionally a mode. Everything below builds the formula.
 
-If the operators are unfamiliar, they are [linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic)'s, and [why that is worth borrowing](../README.md#why-temporal-logic) is a few paragraphs in the README. This page is the reference.
+If the operators are unfamiliar, they are [linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic)'s — [why that is worth borrowing](../README.md#why-temporal-logic) is in the README. This page is the reference.
 
 ```ts
 import type { Rule } from '@rhysbalevicius/ltl-core'
@@ -133,8 +133,6 @@ P.custom('overLimit', (event) => event.kind === 'tool.call' && (event.payload as
 ```
 
 A custom predicate is arbitrary code. It works everywhere a matcher does, with two consequences: the rule cannot be serialized to JSON, and static analysis treats it as opaque. Both are reported rather than silent — the artifact manifest carries the printed form without the serialized one, and `ltl analyze` says the rule is out of scope.
-
-A predicate that throws reads as "does not match", exactly as a matcher reads a payload it cannot interpret, so a broken rule degrades its own proposition instead of crashing the run it was meant to guard. Pass `onPredicateError` to `createMonitor` to hear about it: the hook receives the error, the rule id, and the event, and is the difference between a rule that is quiet and one you know is broken.
 
 ## Native checks
 
