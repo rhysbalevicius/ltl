@@ -179,6 +179,6 @@ An incident-response workflow and an on-call responder, drawn as graphs, with re
 
 MIT
 
-[docs]: https://rhysbalevicius.github.io/ltl/
-[demo]: https://rhysbalevicius.github.io/ltl/demo
-[artifacts]: https://rhysbalevicius.github.io/ltl/verifying/artifacts
+[docs]: https://ltl.rhys.tech
+[demo]: https://ltl.rhys.tech/demo
+[artifacts]: https://ltl.rhys.tech/verifying/artifacts

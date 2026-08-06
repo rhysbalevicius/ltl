@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hashFor, routeFromHash } from '../src/load.js'
+import { apiUrl, artifactBase, hashFor, routeFromHash } from '../src/load.js'
 import { definitionOf, nodeIdFor, parseScenarios, runOf, ScenarioError } from '../src/scenario.js'
 import { nodesNamedBy } from '../src/subjects.js'
 import { definition, scenarios, summary, verdicts } from './fixtures.js'
@@ -140,5 +140,20 @@ describe('the address of what is on screen', () => {
   it('falls back to replay for anything it does not recognise', () => {
     expect(routeFromHash('')).toEqual({ mode: 'replay', run: undefined })
     expect(routeFromHash('#/nonsense')).toEqual({ mode: 'replay', run: undefined })
+  })
+})
+
+describe('where the demo asks for things', () => {
+  it('anchors an artifact directory on the build base rather than on the current path', () => {
+    expect(artifactBase('demo')).toBe('/demo/')
+    expect(artifactBase('./demo')).toBe('/demo/')
+    expect(artifactBase('/elsewhere')).toBe('/elsewhere/')
+    expect(artifactBase('https://example.com/runs')).toBe('https://example.com/runs/')
+  })
+
+  it('anchors a live endpoint the same way', () => {
+    // A bare relative path resolves against the reader's URL, so an embedded instance probed a path under the guide it sat in.
+    expect(apiUrl('api/health')).toBe('/api/health')
+    expect(apiUrl('api/runs?definition=x')).toBe('/api/runs?definition=x')
   })
 })

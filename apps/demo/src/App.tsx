@@ -77,7 +77,7 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
   const [source, setSource] = useState<SourceIndex | undefined>(undefined)
   const [sourceProblem, setSourceProblem] = useState<string | undefined>(undefined)
 
-  const health = useLiveHealth()
+  const health = useLiveHealth(!compact)
   const live = useLiveRun()
 
   useEffect(() => {

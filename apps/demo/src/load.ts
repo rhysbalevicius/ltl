@@ -18,6 +18,19 @@ export function artifactBase(directory: string): string {
   return `${root}${directory.replace(/^\.?\//, '')}/`.replace(/\/+$/, '/')
 }
 
+/**
+ * A live-server endpoint, anchored the same way.
+ *
+ * The live server is a sibling of the page the bundle was built for, not of whatever URL the reader happens to be on — so a
+ * bare `api/health` probed `/start/stopping-a-call/api/health` from a guide that embedded the demo. The answer was a 404 and
+ * the demo reads a failed probe as "no live server", which is the right conclusion from the wrong question.
+ */
+export function apiUrl(path: string): string {
+  const base = import.meta.env.BASE_URL
+  const root = base.endsWith('/') ? base : `${base}/`
+  return `${root}${path.replace(/^\.?\//, '')}`
+}
+
 /** Everything the demo replays: the checker's own artifacts, plus the definitions the runs moved through. */
 export type Corpus = {
   label: string

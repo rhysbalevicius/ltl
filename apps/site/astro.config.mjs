@@ -4,9 +4,9 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import process from 'node:process'
 
-// GitHub Pages serves this repository under a path; anything else can override both.
-const base = process.env.LTL_SITE_BASE ?? '/ltl/'
-const site = process.env.LTL_SITE_URL ?? 'https://rhysbalevicius.github.io'
+// The site is served at the root of its own domain. Both are overridable, which is what a preview under a path needs.
+const base = process.env.LTL_SITE_BASE ?? '/'
+const site = process.env.LTL_SITE_URL ?? 'https://ltl.rhys.tech'
 
 export default defineConfig({
   site,

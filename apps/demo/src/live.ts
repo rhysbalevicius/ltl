@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { RunOutcome, TraceEvent, VerdictEvent } from './artifact.js'
+import { apiUrl } from './load.js'
 import type { RefusedCall } from './scenario.js'
 import type { Session } from './session.js'
 
@@ -30,13 +31,17 @@ const OFFLINE: LiveHealth = {
  *
  * The deployed page is a static build with nothing behind it, so this is expected to fail there. Failing quietly and saying
  * why is the whole behaviour: live mode is an invitation, not a broken button.
+ *
+ * An instance with no live controls to enable does not ask. Otherwise every documentation page carrying an embedded run
+ * would spend a request, and a 404, discovering something it was never going to offer.
  */
-export function useLiveHealth(): LiveHealth | undefined {
+export function useLiveHealth(enabled = true): LiveHealth | undefined {
   const [health, setHealth] = useState<LiveHealth | undefined>(undefined)
 
   useEffect(() => {
+    if (!enabled) return
     let cancelled = false
-    fetch('api/health')
+    fetch(apiUrl('api/health'))
       .then((response) => (response.ok ? (response.json() as Promise<LiveHealth>) : OFFLINE))
       .catch(() => OFFLINE)
       .then((result) => {
@@ -46,7 +51,7 @@ export function useLiveHealth(): LiveHealth | undefined {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [enabled])
 
   return health
 }
@@ -86,7 +91,7 @@ export function useLiveRun(): LiveRun {
       }
       setSession(opened)
 
-      const source = new EventSource(`api/runs?definition=${encodeURIComponent(definitionId)}`)
+      const source = new EventSource(apiUrl(`api/runs?definition=${encodeURIComponent(definitionId)}`))
       stream.current = source
 
       source.onmessage = (message) => {
@@ -146,7 +151,7 @@ export function useLiveRun(): LiveRun {
   const answer = useCallback((proceed: boolean) => {
     const id = runId.current
     if (id === undefined) return
-    void fetch(`api/runs/${encodeURIComponent(id)}/resume`, {
+    void fetch(apiUrl(`api/runs/${encodeURIComponent(id)}/resume`), {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ proceed }),
