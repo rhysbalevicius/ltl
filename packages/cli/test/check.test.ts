@@ -81,6 +81,48 @@ describe('exit codes', () => {
   })
 })
 
+describe('imperfect recordings', () => {
+  it('keeps the prefix of a trace cut off mid-write, exactly as the recorder promises', async () => {
+    // A run killed mid-append leaves half an object on its final line; the prefix above it is the evidence the trace
+    // exists to preserve, so the check reads it instead of refusing the file.
+    const path = join(workspace, 'imperfect', 'killed.jsonl')
+    mkdirSync(join(workspace, 'imperfect'), { recursive: true })
+    writeFileSync(
+      path,
+      VIOLATING.map((event) => JSON.stringify(event)).join('\n') + '\n{"runId":"cut","seq":99,"ts',
+    )
+
+    const result = await check(path)
+    expect(result.code).toBe(1)
+    expect(result.stdout).toContain('SEC-01')
+  })
+
+  it('still refuses a trace that is corrupt in the middle', async () => {
+    const path = join(workspace, 'imperfect', 'corrupt.jsonl')
+    mkdirSync(join(workspace, 'imperfect'), { recursive: true })
+    writeFileSync(path, '{"runId":"r","seq":0,"ts":0,"kind":"tool.call"}\nnot json\n{"runId":"r","seq":2,"ts":2,"kind":"run.finish"}\n')
+
+    const result = await check(path)
+    expect(result.code).toBe(2)
+    expect(result.stderr).toContain('not valid JSON')
+  })
+
+  it('reads an empty trace as unresolved: lenient by default, failing under strict', async () => {
+    const path = join(workspace, 'imperfect', 'empty.jsonl')
+    mkdirSync(join(workspace, 'imperfect'), { recursive: true })
+    writeFileSync(path, '')
+
+    const lenient = await check(path)
+    expect(lenient.code).toBe(0)
+    expect(lenient.stdout).toContain('0 satisfied')
+    expect(lenient.stdout).toMatch(/[1-9]\d* unresolved/)
+
+    const strict = await check(path, '--strict')
+    expect(strict.code).toBe(1)
+    expect(strict.stdout).toContain('the trace is empty')
+  })
+})
+
 describe('what it reports', () => {
   it('lists each violation with its rule id, trace, and event position', async () => {
     const result = await check(join(traceDir, 'violating.jsonl'))

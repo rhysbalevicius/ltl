@@ -186,7 +186,9 @@ export function buildArtifacts(
     const terminal = new Map<string, VerdictStatus>()
     for (const verdict of stream) terminal.set(verdict.rule.id, verdict.status)
 
-    const column = ruleIds.map((id) => terminal.get(id) ?? 'satisfied')
+    // A zero-event trace resolved nothing: an empty recording is not evidence that every property held, so its cells read
+    // `unresolved` — surfaced in the summary, failing only under `--strict`, like any other run that left no verdict.
+    const column = ruleIds.map((id) => terminal.get(id) ?? (trace.events.length === 0 ? 'unresolved' : 'satisfied'))
     columns.push(column)
     for (const status of column) counts[status] += 1
 

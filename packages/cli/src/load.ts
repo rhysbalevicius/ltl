@@ -284,12 +284,18 @@ export function loadTraces(paths: readonly string[]): LoadedTraceFile[] {
   return files.map((path, index) => {
     const events: TraceEvent[] = []
     const text = readFileSync(path, 'utf8')
-    for (const [line, content] of text.split('\n').entries()) {
-      if (content.trim() === '') continue
+    const lines = text
+      .split('\n')
+      .map((content, line) => [line, content] as const)
+      .filter(([, content]) => content.trim() !== '')
+    for (const [position, [line, content]] of lines.entries()) {
       try {
         events.push(JSON.parse(content) as TraceEvent)
       } catch {
-        throw new ConfigError(`${path}:${line + 1} is not valid JSON`)
+        // A run killed mid-append leaves half an object on the final line; the prefix above it is exactly the evidence the
+        // trace exists to preserve, so the tail is dropped the same way the adapter's own reader drops it. A bad line
+        // anywhere earlier is real corruption and still refuses the file.
+        if (position < lines.length - 1) throw new ConfigError(`${path}:${line + 1} is not valid JSON`)
       }
     }
     return { id: ids[index] as string, path, events }

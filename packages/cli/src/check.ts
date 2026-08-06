@@ -179,6 +179,17 @@ export async function check(argv: readonly string[]): Promise<CheckResult> {
     for (const verdict of failing(verdicts, options.strict)) failures.push(describeFailure(id, verdict))
   }
 
+  // An empty recording emits no verdicts at all, so its unresolved cells never appear in a stream; under strict they still
+  // have to fail, because a trace with nothing in it is not evidence that anything held.
+  if (options.strict) {
+    for (const trace of artifacts.summary.traces) {
+      if (trace.events > 0) continue
+      for (const rule of artifacts.summary.rules) {
+        failures.push(`  ${trace.id}  ${rule.id}  unresolved — the trace is empty`)
+      }
+    }
+  }
+
   const { counts } = artifacts.summary
   lines.push(
     `ltl check — ${traces.length} ${traces.length === 1 ? 'trace' : 'traces'}, ${artifacts.summary.rules.length} rules`,
