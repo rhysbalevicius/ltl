@@ -2,7 +2,7 @@
 
 A rule is an id, a description, a formula, and optionally a mode. Everything below builds the formula.
 
-If the operators are unfamiliar, they are [linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic)'s — [why that is worth borrowing](../README.md#why-temporal-logic) is in the README. This page is the reference.
+If the operators are unfamiliar, they are [linear temporal logic](https://en.wikipedia.org/wiki/Linear_temporal_logic)'s, and [why that is worth borrowing](../README.md#why-temporal-logic) is a few paragraphs in the README. This page is the reference.
 
 ```ts
 import type { Rule } from '@rhysbalevicius/ltl-core'
@@ -179,3 +179,7 @@ lintRules([SEC_01])
 - `unknown-event-kind` — a matcher naming a kind outside the current event model. This is deliberately a warning: a rule set written against a newer adapter must still load on an older engine, matching nothing rather than failing to parse.
 
 The CLI prints these to stderr and they never affect its exit code.
+
+## Branching time — the CTL layer
+
+Everything above speaks about the one run that happened. A second vocabulary — `CTL.AG`, `CTL.EF`, `CTL.AU`, and the rest of the path quantifiers, with the `Reachability` presets over them — speaks about every run a workflow's structure permits, and is checkable only by static analysis: `createMonitor` rejects any rule containing a quantifier and points at `ltl analyze verify`. Propositions under quantifiers are the structural subset — step matchers by name, no payloads, no custom predicates. The [analysis page](analysis.md#branching-time-ctl-over-the-workflow-graph) has the semantics, the soundness stance, and the worked example.
