@@ -1,0 +1,108 @@
+---
+title: By example
+description: The properties people actually write, with the line that writes each one.
+sidebar:
+  order: 1
+---
+
+Find the sentence closest to what you mean and take the line beside it. Everything here is a one-liner from
+[the presets](/rules/presets) or [the checks](/rules/checks); the pages after this one explain how they are built.
+
+## Ordering
+
+**"It must not do X until Y has come back."**
+
+```ts
+Presets.requireBefore('restartService', 'queryMetrics')
+```
+
+The second argument is read as a *result*, not a call: an agent that fired the query and reached for the restart while it
+was still running has not read anything.
+
+**"Once it has done X, it must never do Y."**
+
+```ts
+Presets.neverAfter('closeIncident', 'restartService')
+```
+
+**"X must never happen at all."**
+
+```ts
+Patterns.absence(P.toolCall('purgeLogs'))
+```
+
+**"Every X must be answered within four events."**
+
+```ts
+Patterns.response(P.toolCall('pageOncall'), P.toolResult('pageOncall'), { within: 4 })
+```
+
+A window is required, because an unbounded "eventually" cannot be decided on a run that has not ended.
+
+## People
+
+**"A person has to approve this step."**
+
+```ts
+Presets.requireHumanBefore(P.stepStart('applyRemediation'), { mode: 'suspend' })
+```
+
+What counts as an approval is a `run.resume` — the run's own lifecycle, which no tool call can fake.
+
+## Volume
+
+**"At most eight tool calls in a run."**
+
+```ts
+Checks.callBudget({ max: 8 })
+```
+
+**"At most two searches."**
+
+```ts
+Checks.callBudget({ tool: 'search', max: 2 })
+```
+
+**"Stop it repeating itself."**
+
+```ts
+Checks.loop({ n: 3 })                 // the same call, same arguments, three times in a row
+Checks.duplicateCall({ window: 5 })   // the same call again within five events
+```
+
+Repetition is keyed on the call's arguments, which is what makes "the same call again" mean something.
+
+## Payloads
+
+**"Only when the amount is over a thousand."**
+
+```ts
+Presets.requireHumanBefore(P.toolCall('refund', { amount: P.gt(1000) }), { mode: 'suspend' })
+```
+
+Every proposition takes an optional payload matcher. [Propositions](/rules/propositions) has the full vocabulary —
+comparison, membership, regular expressions, presence, and dotted paths into nested objects.
+
+## Assembling a spec
+
+```ts
+import { Checks, Presets } from '@rhysbalevicius/ltl-core'
+import type { MonitorSpec } from '@rhysbalevicius/ltl-core'
+
+export const SPEC: MonitorSpec = {
+  rules: [
+    Presets.requireBefore('restartService', 'queryMetrics', { id: 'SEC-01', mode: 'deny' }),
+    Presets.neverAfter('closeIncident', 'restartService', { id: 'LIFE-01' }),
+  ],
+  checks: [Checks.callBudget({ max: 8 })],
+}
+```
+
+Rules and checks are reported identically — same verdict shape, same modes, same place in a summary. The split exists
+because counting is not a temporal property, not because the two are treated differently.
+
+## When none of these fit
+
+Reach down a layer. [Patterns](/rules/patterns) is the specification literature's vocabulary, and
+[combinators](/rules/combinators) is the operators themselves. Each layer is implemented by calling the one below it, so
+dropping down never means leaving the system.

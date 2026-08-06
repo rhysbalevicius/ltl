@@ -1,0 +1,77 @@
+---
+title: Patterns
+description: The Dwyer specification patterns — the vocabulary the specification literature uses.
+sidebar:
+  order: 3
+---
+
+import Formula from '../../../components/Formula.astro'
+
+Between the presets and the raw operators sits the vocabulary that the specification literature settled on decades ago.
+If you know these names, use them directly; if you do not, [the presets](/rules/presets) are these with friendlier names.
+
+A pattern returns a `Formula` rather than a `Rule` — you supply the id, description and mode yourself.
+
+## absence
+
+```ts
+Patterns.absence(P.toolCall('purgeLogs'))
+```
+
+<Formula>
+```
+G(!toolCall(purgeLogs))
+```
+</Formula>
+
+Scoped, so the prohibition only starts after something else has happened:
+
+```ts
+Patterns.absence(P.toolCall('purgeLogs'), { scope: { after: P.toolCall('publish') } })
+```
+
+<Formula>
+```
+G(O toolCall(publish) -> !toolCall(purgeLogs))
+```
+</Formula>
+
+## precedence
+
+```ts
+Patterns.precedence(P.toolResult('approve'), P.toolCall('deploy'))
+```
+
+<Formula>
+```
+G(toolCall(deploy) -> O toolResult(approve))
+```
+</Formula>
+
+The enabler comes first, matching how the pattern is stated: *p precedes q*. This trips people up in the opposite
+direction from `requireBefore`, which takes the guarded action first — worth checking which one you are calling.
+
+## response
+
+```ts
+Patterns.response(P.toolCall(), P.toolResult(), { within: 4 })
+```
+
+<Formula>
+```
+G(toolCall -> F<=4 toolResult)
+```
+</Formula>
+
+`response` requires a window. An unbounded "eventually" cannot be decided on a finite trace: at any point where the run
+has not ended, the answer is still "maybe", and a monitor that can only ever say maybe is not telling you anything.
+
+Note the propositions with no name. `P.toolCall()` matches a call to anything, which is what makes this rule say "every
+call is answered" rather than "every call to one particular tool is answered".
+
+## Writing one
+
+A pattern is a composition of [combinators](/rules/combinators), and adding one is a few lines in
+`packages/core/src/patterns.ts`. Two things matter: build it by calling the combinators rather than constructing the tree
+by hand, so construction-time validation applies; and decide whether it needs a window, because anything that says
+"eventually" does. [Extending the engine](/contributing/extending) has the whole procedure.

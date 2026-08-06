@@ -1,0 +1,66 @@
+---
+title: Propositions
+description: What an event has to look like for a rule to be talking about it.
+sidebar:
+  order: 5
+---
+
+`P` builds the matcher for a single event. Every rule bottoms out in these.
+
+```ts
+P.toolCall('restartService')
+P.toolResult('queryMetrics')
+P.stepStart('runDiagnostics')
+P.stepFinish('runDiagnostics')
+P.runSuspend()
+P.runResume()
+P.runFinish()
+P.agentMessage()
+```
+
+The name is optional. `P.toolCall()` matches a call to anything, which is what makes a rule say "every call" rather than
+"every call to one tool".
+
+## Payload matchers
+
+```ts
+P.toolCall('restartService', { amount: P.gt(1000) })
+// toolCall(restartService, amount > 1000)
+```
+
+| Operator | Matches |
+| --- | --- |
+| `P.eq(v)` / `P.ne(v)` | Deep equality against a JSON value. `ne` also requires the field to be present. |
+| `P.gt(n)` / `P.gte(n)` / `P.lt(n)` / `P.lte(n)` | The field is a number and compares that way. |
+| `P.oneOf([...])` | Deep equality against any of the values. |
+| `P.matches(pattern, flags)` | The field is a string the expression matches. `g` and `y` are refused: they carry state between calls. |
+| `P.exists()` | The field is present, whatever it holds. |
+
+Field paths are dotted, so `{ 'service.id': P.eq('checkout-api') }` reads into a nested payload.
+
+A missing field, a payload that is not an object, and a value of the wrong type all read as **does not match** rather
+than throwing. A rule is a question about an event, and a question about a field that is not there has an answer.
+
+## When a matcher is not enough
+
+```ts
+P.custom('overLimit', (event) => event.kind === 'tool.call' && (event.payload as { amount?: number })?.amount === 999_999)
+```
+
+A custom predicate is arbitrary code, and it works everywhere a matcher does. Two things follow from that, and both are
+reported rather than silent:
+
+- **The rule cannot be serialized to JSON.** An artifact manifest carries its printed form without the serialized one.
+- **Static analysis treats it as opaque.** `ltl analyze` says the rule is out of scope rather than reasoning about it
+  wrongly.
+
+A predicate that throws reads as "does not match", exactly as a matcher reads a payload it cannot interpret — so a broken
+rule degrades its own proposition instead of crashing the run it was meant to guard. Pass `onPredicateError` to
+`createMonitor` to hear about it: the hook receives the error, the rule id and the event, and it is the difference
+between a rule that is quiet and one you know is broken.
+
+## Kinds the engine has not heard of
+
+`Matcher['kind']` is `string`, not the closed union of event kinds. That is deliberate: a rule set written against a
+newer adapter must still load on an older engine, matching nothing rather than failing to parse. Loading such a rule
+produces an [`unknown-event-kind` lint warning](/rules/lints), never an error.

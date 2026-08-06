@@ -16,6 +16,10 @@ export type GraphProps = {
   flagged: ReadonlyMap<string, readonly string[]>
   /** When a rule is focused, only the nodes it names stay lit. */
   spotlight?: ReadonlySet<string>
+  /** Embedded in a page: no legend, and the wheel belongs to the document rather than to the canvas. */
+  compact?: boolean
+  /** The node worth looking at, which is what a pane too small for the whole definition centres on. */
+  focus?: string
   onSelect?: (nodeId: string) => void
 }
 
@@ -62,7 +66,7 @@ function Legend() {
  * in the difference between an edge that was taken and one that was not, and that is not something a generic graph library
  * has an opinion about.
  */
-export function Graph({ definition, state, flagged, spotlight, onSelect }: GraphProps) {
+export function Graph({ definition, state, flagged, spotlight, compact = false, focus, onSelect }: GraphProps) {
   const frame = useRef<HTMLDivElement>(null)
   const { setViewport } = useReactFlow()
 
@@ -121,25 +125,57 @@ export function Graph({ definition, state, flagged, spotlight, onSelect }: Graph
     })
   }, [definition, spotlight, state])
 
-  // Pinned to the top left and scaled only far enough to bring the whole definition into view: a graph centred in empty
-  // space reads as a diagram, and the point of this one is that it is an instrument you watch a run move through.
+  // Scaled to bring the whole definition into view, against the pane's own measurements rather than React Flow's, which are
+  // taken on its schedule and are a frame behind whenever the page resizes the pane.
   useEffect(() => {
     const element = frame.current
     if (element === null) return
     const extent = extentOf(definition)
+    // An embedded instance is a figure in a page rather than a workbench, so it spends less of its room on margin — and it
+    // will not shrink a definition past the point where its labels can be read, because an illustration nobody can read is
+    // not an illustration. A graph that will not fit at that size is centred on the node the run is at instead.
+    const gutter = compact ? 32 : 72
+    const floor = compact ? 0.62 : 0.3
+    const grid = gridOf(definition)
+
     const fit = () => {
-      const availableWidth = element.clientWidth - 72
-      const availableHeight = element.clientHeight - 96
-      const zoom = Math.min(1.15, Math.max(0.35, Math.min(availableWidth / extent.width, availableHeight / extent.height)))
-      // Centred vertically, because a three-row workflow pinned to the top of a tall pane reads as an unfinished picture.
-      const y = Math.max(56, (element.clientHeight - extent.height * zoom) / 2)
-      setViewport({ x: 36, y, zoom })
+      const availableWidth = element.clientWidth - gutter
+      const availableHeight = element.clientHeight - gutter
+      const ideal = Math.min(availableWidth / extent.width, availableHeight / extent.height)
+      const zoom = Math.min(1.15, Math.max(floor, ideal))
+
+      const node = focus === undefined ? undefined : definition.nodes.find((candidate) => candidate.id === focus)
+      if (ideal >= floor || node === undefined) {
+        // Centred in whichever axis has room to spare: a graph pinned to a corner of a pane it does not fill reads as an
+        // unfinished picture rather than as an instrument.
+        setViewport({
+          x: Math.max(gutter / 2, (element.clientWidth - extent.width * zoom) / 2),
+          y: Math.max(gutter / 2, (element.clientHeight - extent.height * zoom) / 2),
+          zoom,
+        })
+        return
+      }
+
+      const placement = placementOf(node, grid)
+      const clamp = (value: number, span: number, available: number) =>
+        span * zoom <= available ? (available - span * zoom) / 2 + gutter / 2 : Math.min(gutter / 2, Math.max(available + gutter / 2 - span * zoom, value))
+      setViewport({
+        x: clamp(element.clientWidth / 2 - (placement.x + placement.width / 2) * zoom, extent.width, availableWidth),
+        y: clamp(element.clientHeight / 2 - (placement.y + placement.height / 2) * zoom, extent.height, availableHeight),
+        zoom,
+      })
     }
     fit()
+    // Again once the page has settled: an island mounts before the layout around it is final, and the first fit would
+    // otherwise be the one a reader sees.
+    const settle = requestAnimationFrame(fit)
     const observer = new ResizeObserver(fit)
     observer.observe(element)
-    return () => observer.disconnect()
-  }, [definition, setViewport])
+    return () => {
+      cancelAnimationFrame(settle)
+      observer.disconnect()
+    }
+  }, [compact, definition, focus, setViewport])
 
   return (
     <div ref={frame} className="relative min-h-0 flex-1">
@@ -155,13 +191,15 @@ export function Graph({ definition, state, flagged, spotlight, onSelect }: Graph
         zoomOnDoubleClick={false}
         minZoom={0.3}
         maxZoom={2}
+        zoomOnScroll={!compact}
+        preventScrolling={!compact}
         proOptions={{ hideAttribution: true }}
         onNodeClick={(_, node) => onSelect?.(node.id)}
       />
-      <Legend />
+      {compact ? null : <Legend />}
 
       <div className="pointer-events-none absolute right-3 bottom-3 flex gap-3 text-micro text-dim">
-        <span>drag pan · scroll zoom</span>
+        <span>{compact ? 'drag to pan' : 'drag pan · scroll zoom'}</span>
       </div>
     </div>
   )

@@ -1,0 +1,43 @@
+---
+/**
+ * The temporal-logic form of a property, folded away.
+ *
+ * The notation is not a prerequisite for using any of this, and a page that opens with `G(a -> O b)` tells a reader it is
+ * for someone else. It is still worth showing — a report prints it — so it lives one click away rather than nowhere.
+ */
+interface Props {
+  /** What the disclosure says before it is opened. */
+  label?: string
+}
+
+const { label = 'the formula it compiles to' } = Astro.props
+---
+
+<details class="ltl-formula">
+  <summary>{label}</summary>
+  <div class="body">
+    <slot />
+  </div>
+</details>
+
+<style>
+  .ltl-formula {
+    margin: 1rem 0;
+    border-inline-start: 2px solid var(--sl-color-gray-5);
+    padding-inline-start: 1rem;
+  }
+
+  summary {
+    cursor: pointer;
+    font-size: var(--sl-text-sm);
+    color: var(--sl-color-gray-2);
+  }
+
+  summary:hover {
+    color: var(--sl-color-white);
+  }
+
+  .body {
+    margin-top: 0.5rem;
+  }
+</style>

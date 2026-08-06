@@ -22,6 +22,13 @@ export default defineConfig({
       sidebar: [
         { label: 'The demo', link: '/demo', attrs: { target: '_self' } },
         { label: 'Start here', items: [{ autogenerate: { directory: 'start' } }] },
+        { label: 'Writing rules', items: [{ autogenerate: { directory: 'rules' } }] },
+        { label: 'Running it', items: [{ autogenerate: { directory: 'running' } }] },
+        { label: 'Verifying', items: [{ autogenerate: { directory: 'verifying' } }] },
+        { label: 'Static analysis', items: [{ autogenerate: { directory: 'analysis' } }] },
+        { label: 'Reference', items: [{ autogenerate: { directory: 'reference' } }] },
+        { label: 'Concepts', items: [{ autogenerate: { directory: 'concepts' } }] },
+        { label: 'Contributing', items: [{ autogenerate: { directory: 'contributing' } }] },
       ],
       pagination: false,
     }),

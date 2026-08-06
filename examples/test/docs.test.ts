@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { describeFormula, LTL, P, Patterns, Presets, Checks, DEFAULT_WITHIN } from '@rhysbalevicius/ltl-core'
+import { describeFormula, LTL, P, Patterns, Presets, Reachability, Checks, DEFAULT_WITHIN } from '@rhysbalevicius/ltl-core'
 import { afterAll, describe, expect, it } from 'vitest'
 
 const ROOT = dirname(dirname(import.meta.dirname))
-const DOCS = join(ROOT, 'docs')
+const DOCS = join(ROOT, 'apps', 'site', 'src', 'content', 'docs')
 
 // Inside the workspace rather than in a temp directory, so `@rhysbalevicius/*` resolves the way it does for a reader.
 const workspace = join(ROOT, 'examples', '.docs-check')
@@ -24,6 +24,7 @@ type Block = { file: string; line: number; code: string; checked: boolean }
  */
 function blocksOf(file: string): Block[] {
   const text = readFileSync(join(DOCS, file), 'utf8')
+  // A fenced block inside a component's slot is indented, and the fence is still a fence.
   const lines = text.split('\n')
   const blocks: Block[] = []
 
@@ -46,7 +47,16 @@ function blocksOf(file: string): Block[] {
   return blocks
 }
 
-const FILES = readdirSync(DOCS).filter((name) => name.endsWith('.md'))
+/** Every page on the site, relative to the content root, so a failure names the file a reader would open. */
+function pagesUnder(directory: string, prefix = ''): string[] {
+  return readdirSync(join(DOCS, directory), { withFileTypes: true }).flatMap((entry) => {
+    const here = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+    if (entry.isDirectory()) return pagesUnder(join(directory, entry.name), here)
+    return entry.name.endsWith('.mdx') || entry.name.endsWith('.md') ? [here] : []
+  })
+}
+
+const FILES = pagesUnder('.').sort()
 
 /**
  * Names a documented example uses without introducing, so a snippet can show the interesting line and nothing else.
@@ -87,6 +97,7 @@ type TraceManifestEntry = { id: string; runId: string; events: number; outcome: 
 declare const detail: unknown
 declare const run: { start: (input: unknown) => Promise<{ status: string }>; resume: (input: unknown) => Promise<unknown> }
 declare const source: ReturnType<typeof createTraceSource>
+declare const policy: Policy
 declare const allTools: Record<string, never>
 declare const events: readonly TraceEvent[]
 declare const logger: { warn: (message: string, fields: Record<string, unknown>) => void }
@@ -226,22 +237,26 @@ function compile(dir: string, names: readonly string[]): string {
  */
 describe('the printed forms the documentation quotes', () => {
   const quoted: readonly [string, unknown][] = [
-    ['G(toolCall(transferFunds) -> O toolResult(approve))', Presets.requireBefore('transferFunds', 'approve').formula],
-    ['G(toolCall(transferFunds) -> O runResume)', Presets.requireHumanBefore('transferFunds').formula],
-    ['G(stepStart(transferFunds) -> O runResume)', Presets.requireHumanBefore(P.stepStart('transferFunds')).formula],
+    [
+      'G(toolCall(restartService) -> O toolResult(queryMetrics))',
+      Presets.requireBefore('restartService', 'queryMetrics').formula,
+    ],
+    ['G(toolCall(restartService) -> O runResume)', Presets.requireHumanBefore('restartService').formula],
+    ['G(stepStart(restartService) -> O runResume)', Presets.requireHumanBefore(P.stepStart('restartService')).formula],
     ['G(O toolCall(publish) -> !toolCall(edit))', Presets.neverAfter('publish', 'edit').formula],
     ['G(toolCall(fetch) -> F<=3 toolResult(fetch))', Presets.respondWithin('fetch', 'fetch', { within: 3 }).formula],
-    ['G(!toolCall(dropTable))', Patterns.absence(P.toolCall('dropTable'))],
+    ['G(!toolCall(purgeLogs))', Patterns.absence(P.toolCall('purgeLogs'))],
     [
-      'G(O toolCall(publish) -> !toolCall(dropTable))',
-      Patterns.absence(P.toolCall('dropTable'), { scope: { after: P.toolCall('publish') } }),
+      'G(O toolCall(publish) -> !toolCall(purgeLogs))',
+      Patterns.absence(P.toolCall('purgeLogs'), { scope: { after: P.toolCall('publish') } }),
     ],
-    ['G(toolCall(transfer) -> O toolResult(approve))', Patterns.precedence(P.toolResult('approve'), P.toolCall('transfer'))],
+    ['G(toolCall(deploy) -> O toolResult(approve))', Patterns.precedence(P.toolResult('approve'), P.toolCall('deploy'))],
     ['G(toolCall -> F<=4 toolResult)', Patterns.response(P.toolCall(), P.toolResult(), { within: 4 })],
-    ['toolCall(transferFunds, amount > 1000)', LTL.atom(P.toolCall('transferFunds', { amount: P.gt(1000) }))],
+    ['toolCall(restartService, amount > 1000)', LTL.atom(P.toolCall('restartService', { amount: P.gt(1000) }))],
+    ['AG EF stepStart(notifyChannel)', Reachability.alwaysReachable('notifyChannel').formula],
     [
-      'G(toolCall(transferFunds) -> O toolResult(checkBalance))',
-      Presets.requireBefore('transferFunds', 'checkBalance').formula,
+      'AG(stepStart(escalate) -> EF stepStart(closeIncident))',
+      Reachability.neverForeclosed('escalate', 'closeIncident').formula,
     ],
   ]
 
@@ -250,7 +265,7 @@ describe('the printed forms the documentation quotes', () => {
   })
 
   it('quotes the generated ids correctly', () => {
-    expect(Presets.requireBefore('transferFunds', 'approve').id).toBe('PRESET/require-before/transferFunds')
+    expect(Presets.requireBefore('restartService', 'queryMetrics').id).toBe('PRESET/require-before/restartService')
     expect(Presets.neverAfter('publish', 'edit').id).toBe('PRESET/never-after/publish-edit')
   })
 

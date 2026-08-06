@@ -14,6 +14,32 @@ hero:
 ---
 
 import { Card, CardGrid } from '@astrojs/starlight/components'
+import Replay from '../../components/Replay.astro'
+
+## One rule
+
+```ts
+const SEC_01 = Presets.requireBefore('restartService', 'queryMetrics', {
+  id: 'SEC-01',
+  description: 'restartService may not run before queryMetrics has returned',
+  mode: 'deny',
+})
+```
+
+```ts
+const guarded = guardTools(createMonitor({ rules: [SEC_01] }), tools, { source })
+```
+
+Hand `guarded` to your agent instead of the originals. That is the whole integration.
+
+<Replay
+  run="agent-blocked-then-recovered"
+  seq={0}
+  height={520}
+  caption="A recorded run, replayed. The responder reached for restartService first — the red dashed path is the call that never happened, and the reason went back where the tool's output would have gone. Step forward with the transport to watch it read the metrics and try again."
+/>
+
+## What that one rule gets you
 
 <CardGrid>
   <Card title="It refuses the call">
@@ -32,3 +58,10 @@ import { Card, CardGrid } from '@astrojs/starlight/components'
     do not.
   </Card>
 </CardGrid>
+
+## Where to go
+
+[Install](/start/install) is two packages, and [your first rule](/start/your-first-rule) is the four lines above with the
+reasoning behind each one. If you already know what you want to say, [by example](/rules/by-example) is the sentence you
+mean beside the line that writes it. [The demo](/demo) is the whole corpus — thirteen recorded runs across an agent and a
+workflow, with the source they were produced from.

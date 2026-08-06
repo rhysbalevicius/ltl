@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ArtifactError } from './artifact.js'
 import { Graph } from './Graph.js'
 import { Inspector } from './Inspector.js'
+import { extentOf } from './layout.js'
 import { useLiveHealth, useLiveRun } from './live.js'
 import { directoryFromSearch, hashFor, loadCorpus, routeFromHash } from './load.js'
 import type { Corpus, ViewRoute } from './load.js'
@@ -212,8 +213,28 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
 
   const focusNode = picked ?? state?.focus
 
+  // An embedded instance sets its readout beside a definition that is taller than it is wide and below one that is not,
+  // because the room a graph does not need in one axis is exactly the room the reading of it should take.
+  const beside = useMemo(() => {
+    if (!compact || definition === undefined) return false
+    const extent = extentOf(definition)
+    return extent.height > extent.width
+  }, [compact, definition])
+  const shown = compact ? 'event' : tab
+
   return (
     <div className="ltl-demo flex h-full flex-col">
+      {compact ? (
+        <header className="flex shrink-0 items-baseline gap-3 border-b border-edge px-3 py-1">
+          <span className="silkscreen">ltl</span>
+          <span className="text-read leading-none">{definition?.label ?? corpus?.label ?? '—'}</span>
+          {session !== undefined && (
+            <span className="silkscreen ml-auto truncate">
+              {session.runId} · {session.events.length} events · {session.outcome ?? session.status}
+            </span>
+          )}
+        </header>
+      ) : (
       <header className="flex shrink-0 items-stretch gap-4 border-b border-edge px-4 py-2">
         <div className="flex flex-col justify-center border-l-2 border-ink pl-3">
           <span className="silkscreen">ltl</span>
@@ -270,6 +291,7 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
           )}
         </nav>
       </header>
+      )}
 
       {problem !== undefined && (
         <div className="shrink-0 border-b border-violated/40 bg-violated/10 px-4 py-2 text-read text-violated">
@@ -307,34 +329,43 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
                 </p>
               </div>
             ) : (
-              <>
-                <ReactFlowProvider key={`${session.runId}-${definition.id}`}>
-                  <Graph
-                    definition={definition}
-                    state={state}
-                    flagged={flagged}
-                    {...(spotlight === undefined ? {} : { spotlight })}
-                    onSelect={setPicked}
-                  />
-                </ReactFlowProvider>
+              <div className={`flex min-h-0 flex-1 ${beside ? '' : 'flex-col'}`}>
+                <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                  <ReactFlowProvider key={`${session.runId}-${definition.id}`}>
+                    <Graph
+                      definition={definition}
+                      state={state}
+                      flagged={flagged}
+                      {...(spotlight === undefined ? {} : { spotlight })}
+                      compact={compact}
+                      {...(focusNode === undefined ? {} : { focus: focusNode })}
+                      onSelect={setPicked}
+                    />
+                  </ReactFlowProvider>
 
-                <Transport
-                  session={session}
-                  lanes={lanes}
-                  seq={seq}
-                  playing={playing}
-                  onSeq={(next) => {
-                    setPicked(undefined)
-                    setSeq(Math.min(lastSeq, Math.max(0, next)))
-                  }}
-                  onPlay={setPlaying}
-                />
+                  <Transport
+                    session={session}
+                    lanes={lanes}
+                    seq={seq}
+                    playing={playing}
+                    onSeq={(next) => {
+                      setPicked(undefined)
+                      setSeq(Math.min(lastSeq, Math.max(0, next)))
+                    }}
+                    onPlay={setPlaying}
+                  />
+                </div>
 
                 <section
-                  className={`flex shrink-0 flex-col border-t border-edge bg-rail/40 transition-[height] ${
-                    tab === 'event' ? 'h-40' : 'h-80'
+                  className={`flex shrink-0 flex-col border-edge bg-rail/40 ${
+                    beside
+                      ? 'w-64 border-l'
+                      : compact
+                        ? 'h-28 border-t'
+                        : `border-t transition-[height] ${tab === 'event' ? 'h-40' : 'h-80'}`
                   }`}
                 >
+                  {compact ? null : (
                   <div className="flex shrink-0 items-center gap-1 border-b border-edge px-3 py-1">
                     {(
                       [
@@ -353,21 +384,23 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
                       </button>
                     ))}
                   </div>
+                  )}
 
-                  {tab === 'event' && (
+                  {shown === 'event' && (
                     <Inspector
                       definition={definition}
                       session={session}
                       seq={seq}
+                      stacked={beside}
                       {...(focusNode === undefined ? {} : { nodeId: focusNode })}
                       {...(focusNode === undefined ? {} : { run: state.nodes.get(focusNode) })}
                       {...(session.mode === 'live' ? { onAnswer: live.answer } : {})}
                     />
                   )}
 
-                  {tab === 'guard' && <IntegrationView definition={definition} />}
+                  {shown === 'guard' && <IntegrationView definition={definition} />}
 
-                  {tab === 'definition' &&
+                  {shown === 'definition' &&
                     (source === undefined ? (
                       <div className="flex flex-1 items-center justify-center">
                         <p className="silkscreen">{sourceProblem ?? 'loading the source'}</p>
@@ -380,7 +413,7 @@ export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps 
                       />
                     ))}
                 </section>
-              </>
+              </div>
             )}
           </div>
 

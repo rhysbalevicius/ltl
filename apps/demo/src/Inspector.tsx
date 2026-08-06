@@ -12,6 +12,8 @@ export type InspectorProps = {
   /** The node the graph is focused on, which is the one whose payload is worth reading. */
   nodeId?: string
   run?: NodeRun
+  /** Stack the two readings rather than setting them side by side, for a rail too narrow to hold both. */
+  stacked?: boolean
   onAnswer?: (proceed: boolean) => void
 }
 
@@ -28,15 +30,17 @@ function preview(payload: unknown): string {
  * responder tried is the decision the guard made. Showing it here beside the events is how a reader sees that enforcement
  * erases its own evidence, which is the reason a rule that is only observing is the one CI can catch.
  */
-export function Inspector({ definition, session, seq, nodeId, run, onAnswer }: InspectorProps) {
+export function Inspector({ definition, session, seq, nodeId, run, stacked = false, onAnswer }: InspectorProps) {
   const event = session.events[seq]
   const verdicts = verdictsAt(session, seq)
   const refusals = refusalsAt(session, seq)
   const node = nodeId === undefined ? undefined : nodeOf(definition, nodeId)
 
   return (
-    <div className="flex min-h-0 flex-1 gap-6 overflow-y-auto px-4 py-3">
-      <div className="min-w-0 flex-1">
+    <div
+      className={`flex min-h-0 flex-1 overflow-y-auto px-4 py-3 ${stacked ? 'flex-col gap-3' : 'gap-6'}`}
+    >
+      <div className={stacked ? 'min-w-0 shrink-0' : 'min-w-0 flex-1'}>
         <span className="silkscreen">event {seq}</span>
         {event === undefined ? (
           <p className="mt-1 text-read text-dim">nothing recorded at this position</p>
@@ -60,7 +64,7 @@ export function Inspector({ definition, session, seq, nodeId, run, onAnswer }: I
         )}
       </div>
 
-      <div className="min-w-0 flex-1">
+      <div className={stacked ? 'min-w-0 shrink-0' : 'min-w-0 flex-1'}>
         <span className="silkscreen">verdicts here</span>
         {verdicts.length === 0 && refusals.length === 0 ? (
           <p className="mt-1 text-read text-dim">no rule changed its mind</p>

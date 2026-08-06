@@ -1,0 +1,106 @@
+---
+title: Presets
+description: Properties named in English, for people who have never met temporal logic.
+sidebar:
+  order: 2
+---
+
+import Formula from '../../../components/Formula.astro'
+
+A preset returns a complete `Rule` — id, description, formula — from a name and the thing it is about. This is the layer
+most rule sets are written entirely in.
+
+## requireBefore
+
+```ts
+Presets.requireBefore('restartService', 'queryMetrics')
+```
+
+`restartService` may not run before `queryMetrics` has returned. The first argument is read as a call and the second as a
+result, because "before" means the prerequisite finished.
+
+<Formula>
+```
+G(toolCall(restartService) -> O toolResult(queryMetrics))
+```
+</Formula>
+
+## requireHumanBefore
+
+```ts
+Presets.requireHumanBefore('restartService')
+```
+
+A person must have been asked, and must have answered, before this runs.
+
+<Formula>
+```
+G(toolCall(restartService) -> O runResume)
+```
+</Formula>
+
+It is written against the run's lifecycle rather than against a tool on purpose: a completed human approval is a resume,
+and there is no tool an agent can call to manufacture one.
+
+## neverAfter
+
+```ts
+Presets.neverAfter('publish', 'edit')
+```
+
+Once `publish` has run, `edit` never may.
+
+<Formula>
+```
+G(O toolCall(publish) -> !toolCall(edit))
+```
+</Formula>
+
+## respondWithin
+
+```ts
+Presets.respondWithin('fetch', 'fetch', { within: 3 })
+```
+
+Every `fetch` call is answered within three events. The window defaults to `DEFAULT_WITHIN`, which is 20.
+
+<Formula>
+```
+G(toolCall(fetch) -> F<=3 toolResult(fetch))
+```
+</Formula>
+
+## Passing a proposition instead of a name
+
+Where the default reading is not what you mean, hand the preset a proposition and it uses that:
+
+```ts
+Presets.requireHumanBefore(P.stepStart('restartService'))
+```
+
+<Formula>
+```
+G(stepStart(restartService) -> O runResume)
+```
+</Formula>
+
+This is how a rule about a *step* rather than a tool is written, and how a payload condition gets into a preset:
+`P.toolCall('refund', { amount: P.gt(1000) })` reads the same way everywhere a name does.
+
+## Options
+
+Every preset takes `{ id, description, mode }`.
+
+```ts
+Presets.requireBefore('restartService', 'queryMetrics', {
+  id: 'SEC-01',
+  description: 'restartService may not run before queryMetrics has returned',
+  mode: 'deny',
+})
+```
+
+Without an `id`, one is generated — `PRESET/require-before/restartService`,
+`PRESET/never-after/publish-edit` — stable and readable, so a rule you never named still says what it is in a report.
+
+Enforcement is never switched on by a preset. A mode arrives only when you ask for one, which means a rule set you have
+just written cannot stop anything until you have decided it should.

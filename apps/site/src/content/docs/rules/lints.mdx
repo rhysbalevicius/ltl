@@ -1,0 +1,26 @@
+---
+title: Lints
+description: Advice about a rule set that never fails anything.
+sidebar:
+  order: 8
+---
+
+```ts
+lintRules([SEC_01])
+```
+
+Returns warnings. They never fail a build, the CLI prints them to stderr, and they never affect its exit code — a warning
+is advice, and advice that can break your pipeline stops being advice.
+
+| Code | Meaning |
+| --- | --- |
+| `extreme-bound` | A window above 10,000 events. Obligation state is O(k), so a very wide window is usually a mistake rather than an intention. |
+| `unknown-event-kind` | A matcher naming a kind outside the current event model. |
+
+`unknown-event-kind` is deliberately a warning rather than an error. A rule set written against a newer adapter must
+still load on an older engine, matching nothing rather than failing to parse — which is the same forward-compatibility
+stance [propositions](/rules/propositions#kinds-the-engine-has-not-heard-of) takes.
+
+For the questions a linter cannot answer — whether a rule can ever fire, whether two rules can hold at once, what the
+shortest trace that breaks one looks like — see [static analysis](/analysis/vacuity), which reasons with a solver rather
+than by inspection.

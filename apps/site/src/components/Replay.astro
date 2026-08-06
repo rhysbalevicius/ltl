@@ -1,0 +1,44 @@
+---
+import { Demo } from '@rhysbalevicius/ltl-demo'
+
+interface Props {
+  /** Which recorded run to play. */
+  run: string
+  /** Which event to open on — usually the one the surrounding prose is about. */
+  seq?: number
+  height?: number
+  caption?: string
+}
+
+const { run, seq, height = 560, caption } = Astro.props
+---
+
+<figure class="ltl-replay">
+  <!--
+    `not-content` is Starlight's opt-out from the prose styling. It matters more than it looks: the markdown rules put a
+    top margin on any element that follows another, which reaches all the way into React Flow's internals and shifts every
+    node down by a rem from where the graph placed it.
+  -->
+  <div class="stage not-content" style={`height:${height}px`}>
+    <Demo client:only="react" run={run} seq={seq} compact />
+  </div>
+  {caption && <figcaption>{caption}</figcaption>}
+</figure>
+
+<style>
+  .ltl-replay {
+    margin: 1.75rem 0;
+  }
+
+  .stage {
+    border: 1px solid var(--sl-color-gray-5);
+    overflow: hidden;
+  }
+
+  figcaption {
+    margin-top: 0.6rem;
+    font-size: var(--sl-text-xs);
+    line-height: 1.5;
+    color: var(--sl-color-gray-3);
+  }
+</style>

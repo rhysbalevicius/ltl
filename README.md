@@ -48,7 +48,7 @@ const guarded = guardTools(monitor, { queryMetrics, restartService, purgeLogs },
 
 `SEC-01` now refuses a restart the agent cannot justify and returns the reason as the tool's result, so the model reads it and does the missing work. `onDecision` fires once per interception — including for the calls that were refused and therefore never happened — which is where a deployment's verdicts belong.
 
-The [quickstart](docs/quickstart.md) walks the same path with the output at each step.
+The [documentation][docs] walks the same path with the output at each step, and carries the full consumer API reference.
 
 ## Enforcement modes
 
@@ -141,7 +141,7 @@ ltl check traces/ --rules rules.ts --out artifacts/
 
 Exit codes: `0` clean, `1` violations (and unresolved under `--strict`), `2` usage or configuration error. Lint warnings go to stderr and never affect the exit code.
 
-Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.json` carrying the rules manifest, the rules-by-traces matrix, per-status counts, and a content hash over the rules and every trace so verdicts that no longer match their inputs are detectable. Both are documented in [artifacts.md](docs/artifacts.md).
+Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.json` carrying the rules manifest, the rules-by-traces matrix, per-status counts, and a content hash over the rules and every trace so verdicts that no longer match their inputs are detectable. Both are documented under [artifacts][artifacts].
 
 ## Packages
 
@@ -151,7 +151,8 @@ Two artifacts come out: one `<trace>.verdicts.jsonl` per trace, and a `summary.j
 | `@rhysbalevicius/ltl-mastra` | The guard. The only published package that imports Mastra: tool wrapping, workflow-step wrapping, run observation, JSONL trace recording. |
 | `@rhysbalevicius/ltl-cli` | The `ltl` binary. `ltl check` over recorded traces for CI, and `ltl analyze` when the analysis package is installed. |
 | `@rhysbalevicius/ltl-analyze` | Optional static analysis over rule sets: vacuity, consistency, witness synthesis, and verification against a declared workflow graph. Carries z3, dynamically imported, CI-time only. |
-| `apps/demo` | The demo page: the agent and the workflow as graphs, with runs replayed or executed live against them. Not published. |
+| `apps/demo` | The demo: the agent and the workflow as graphs, with runs replayed or executed live against them. Not published. |
+| `apps/site` | The documentation site, which embeds the demo. Not published. |
 | [`examples`](examples) | The scenarios the demo draws: the incident-response workflow, the on-call responder, the recorded corpus, and the live server. Not published. |
 
 ## Development
@@ -163,9 +164,10 @@ pnpm run ci        # dependency rule, typecheck, tests, build, packaging
 pnpm demo          # record the corpus and check it, in the terminal
 pnpm demo:web      # the demo page, replaying the recorded corpus
 pnpm demo:live     # the same page with live runs, given ANTHROPIC_API_KEY
+pnpm site          # the documentation site, with the demo embedded
 ```
 
-`pnpm run check:deps` enforces the package dependency law: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra` and `examples`, z3 to `packages/analyze`, React Flow and Tailwind to `apps/demo`, and `analyze` is reachable only by dynamic import. `pnpm run check:package` packs each published package and verifies every path its manifest advertises is really in the tarball.
+`pnpm run check:deps` enforces the package dependency law: `core` depends on nothing, `mastra`/`cli`/`analyze` depend only on `core`, Mastra imports are confined to `packages/mastra` and `examples`, z3 to `packages/analyze`, React Flow and Tailwind to `apps/demo` and `apps/site`, and `analyze` is reachable only by dynamic import. `pnpm run check:package` packs each published package and verifies every path its manifest advertises is really in the tarball.
 
 The recorded corpus is produced by scripted runs, so it is the same every time it is replayed and needs no credentials. `pnpm demo:live` puts a real model behind the same guards, which is where the order of events stops being something anyone wrote down.
 
@@ -177,5 +179,6 @@ An incident-response workflow and an on-call responder, drawn as graphs, with re
 
 MIT
 
-<!-- Point this at the deployed page. -->
-[demo]: apps/demo
+[docs]: https://rhysbalevicius.github.io/ltl/
+[demo]: https://rhysbalevicius.github.io/ltl/demo
+[artifacts]: https://rhysbalevicius.github.io/ltl/verifying/artifacts

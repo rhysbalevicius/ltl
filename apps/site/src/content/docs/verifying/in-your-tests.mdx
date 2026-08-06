@@ -1,0 +1,48 @@
+---
+title: In your tests
+description: checkTrace over the events an integration test already collected — no file, no binary.
+sidebar:
+  order: 1
+---
+
+The first place to check a property is the test suite you already have.
+
+```ts
+const verdicts = checkTrace(SPEC, events)
+const broken = verdicts.filter((verdict) => verdict.status === 'violated')
+
+expect(broken).toEqual([])
+```
+
+`events` is whatever your integration test collected from `onEvent`. `checkTrace` folds the same monitor over them and
+hands back the verdicts — the same fold a live run uses, so a test failure and a runtime verdict mean the same thing.
+
+This is the smaller path and it is the one most projects want. No file on disk, no CLI, no corpus to maintain.
+
+## Collecting the events
+
+```ts
+const collected: TraceEvent[] = []
+const tools = guardTools(monitor, allTools, { source, onEvent: (event) => collected.push(event) })
+```
+
+That is the whole setup. Run your agent against it, then assert.
+
+## What to assert
+
+**That the rules you have written pass on a run you believe is good.** This catches the rule that is stricter than you
+meant it, which is the common failure and the one that shows up as a support ticket rather than as a test failure.
+
+**That a rule fires on a run you have engineered to break it.** A rule nothing has ever broken is a rule you have not
+tested; [`ltl analyze witness`](/analysis/witness) will synthesise the shortest trace that breaks it if you would rather
+not write one by hand.
+
+**Sequence integrity.** `events.map((event) => event.seq)` equals `[0, 1, 2, …]`, on every trace your tests produce,
+including runs where calls were refused. Holes and repeats are the failure mode this model is most sensitive to and the
+easiest to introduce.
+
+## When to reach past this
+
+When the traces outlive the test that produced them. A rule set that is edited often wants a corpus of runs it is checked
+against — not to find out what your agent did, but to find out whether this edit still catches what it caught. That is
+[the corpus](/verifying/the-corpus), and it is a different question from the one this page answers.
