@@ -1,0 +1,12 @@
+---
+title: Install
+description: The two packages a guarded agent needs, and the one CI needs.
+---
+
+```
+npm install @rhysbalevicius/ltl-core @rhysbalevicius/ltl-mastra
+npm install --save-dev @rhysbalevicius/ltl-cli
+```
+
+`core` is the engine and carries no runtime dependencies. `mastra` is the guard — the only published package that imports
+Mastra. The CLI is only needed where a corpus of recorded runs is checked.

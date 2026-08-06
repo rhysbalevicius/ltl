@@ -17,7 +17,9 @@
     "check:package": "node scripts/check-package.mjs",
     "ci": "pnpm run check:deps && pnpm run typecheck && pnpm run test && pnpm run build && pnpm run check:package",
     "demo:web": "pnpm --filter @rhysbalevicius/ltl-demo run dev",
-    "demo:live": "pnpm --parallel --filter @rhysbalevicius/ltl-examples --filter @rhysbalevicius/ltl-demo run serve"
+    "demo:live": "pnpm --parallel --filter @rhysbalevicius/ltl-examples --filter @rhysbalevicius/ltl-demo run serve",
+    "site": "pnpm --filter @rhysbalevicius/ltl-site run dev",
+    "site:build": "pnpm --filter @rhysbalevicius/ltl-site run build"
   },
   "devDependencies": {
     "typescript": "catalog:"

@@ -1,0 +1,34 @@
+---
+title: Stop it before it happens
+description: Runtime verification for Mastra agents and workflows — state a property once and have it refuse the call.
+template: splash
+hero:
+  tagline: An agent's order of operations is its output, not its source. State the order you require, once, and have it enforced while the agent runs.
+  actions:
+    - text: Start here
+      link: /start/install
+      icon: right-arrow
+    - text: Open the demo
+      link: /demo
+      variant: minimal
+---
+
+import { Card, CardGrid } from '@astrojs/starlight/components'
+
+<CardGrid>
+  <Card title="It refuses the call">
+    A rule in `deny` returns the violation as the tool's result instead of running it. The model reads what blocked it and
+    does the missing work.
+  </Card>
+  <Card title="It waits for a human">
+    A rule in `suspend` pauses the workflow through the engine's own suspension, so the pause survives a restart and the
+    approval can arrive minutes later.
+  </Card>
+  <Card title="It says why">
+    Every verdict names the rule, the event, and the subterm that failed — the same object live, in your telemetry, and in CI.
+  </Card>
+  <Card title="You never have to learn the notation">
+    Properties are named in English. The temporal logic underneath is there when you want it and out of the way when you
+    do not.
+  </Card>
+</CardGrid>

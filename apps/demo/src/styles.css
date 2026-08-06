@@ -1,5 +1,20 @@
-@import 'tailwindcss';
+/*
+ * Theme and utilities without preflight.
+ *
+ * The demo is rendered inside a documentation site that has its own opinions about how a paragraph looks. Tailwind's base
+ * reset would take those away from it, and the demo does not need the reset: everything it draws is explicitly styled.
+ */
+@import 'tailwindcss/theme.css';
+@import 'tailwindcss/utilities.css';
 @import '@xyflow/react/dist/style.css';
+
+/*
+ * The classes live beside this file, and the site imports it through a workspace link.
+ *
+ * Tailwind's automatic detection skips `node_modules`, which is where a linked workspace package resolves to — so the source
+ * is named explicitly rather than discovered. Relative to this file it means the same directory in both builds.
+ */
+@source './';
 
 /*
  * An instrument panel, not a dashboard.
@@ -30,24 +45,51 @@
 }
 
 @layer base {
-  html,
-  body,
+  /* The standalone harness fills the window; embedded, the host decides the box and `.ltl-demo` only claims what it is given. */
+  html:has(> body > #root),
+  html:has(> body > #root) body,
   #root {
     height: 100%;
   }
 
-  body {
-    margin: 0;
+  .ltl-demo {
+    height: 100%;
     background: var(--color-panel);
     color: var(--color-ink);
     font-family: var(--font-mono);
+    font-size: var(--text-read);
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
 
-  :focus-visible {
+  .ltl-demo :focus-visible {
     outline: 2px solid var(--color-ink);
     outline-offset: 2px;
+  }
+
+  .ltl-demo p,
+  .ltl-demo span,
+  .ltl-demo button,
+  .ltl-demo select,
+  .ltl-demo aside,
+  .ltl-demo ul,
+  .ltl-demo li {
+    margin: 0;
+    padding: 0;
+    line-height: inherit;
+  }
+
+  .ltl-demo button,
+  .ltl-demo select {
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .ltl-demo ul {
+    list-style: none;
   }
 }
 

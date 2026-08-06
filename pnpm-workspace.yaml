@@ -5,6 +5,7 @@ packages:
 
 onlyBuiltDependencies:
   - esbuild
+  - sharp
 
 catalog:
   '@tailwindcss/vite': ^4.3.3

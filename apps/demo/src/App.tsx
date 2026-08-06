@@ -18,6 +18,22 @@ import { Transport } from './Transport.js'
 const DEMO = 'demo'
 const FRAME_MS = 550
 
+export type DemoProps = {
+  /** Artifact directory, resolved against the site's base. Defaults to the demo corpus. */
+  artifacts?: string
+  /** Open on this recorded run rather than the first one. */
+  run?: string
+  /** Open on this event rather than on the first one a rule broke at. */
+  seq?: number
+  /**
+   * Drop the rails, the navigation and the global key bindings.
+   *
+   * An instance embedded in a page is illustrating one moment, not offering a workbench: it should not own the address bar,
+   * and two of them on one page must not fight over the arrow keys.
+   */
+  compact?: boolean
+}
+
 function messageOf(error: unknown): string {
   if (error instanceof ArtifactError || error instanceof ScenarioError) return error.message
   return error instanceof Error ? error.message : String(error)
@@ -41,36 +57,42 @@ function replaySession(corpus: Corpus, runId: string): Session | undefined {
   }
 }
 
-export function App() {
+export function App({ artifacts, run, seq: openAt, compact = false }: DemoProps = {}) {
   const [corpus, setCorpus] = useState<Corpus | undefined>(undefined)
   const [problem, setProblem] = useState<string | undefined>(undefined)
-  const [route, setRoute] = useState<ViewRoute>(() => routeFromHash(window.location.hash))
+  const [route, setRoute] = useState<ViewRoute>(() =>
+    compact ? { mode: 'replay', run } : routeFromHash(window.location.hash),
+  )
   const [seq, setSeq] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [focusedRule, setFocusedRule] = useState<string | undefined>(undefined)
   const [pinnedRule, setPinnedRule] = useState<string | undefined>(undefined)
   const [picked, setPicked] = useState<string | undefined>(undefined)
-  const [rails, setRails] = useState(true)
+  const [rails, setRails] = useState(!compact)
 
   const health = useLiveHealth()
   const live = useLiveRun()
 
   useEffect(() => {
+    if (compact) return
     const onHash = () => setRoute(routeFromHash(window.location.hash))
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
-  }, [])
+  }, [compact])
 
   useEffect(() => {
-    loadCorpus(directoryFromSearch(window.location.search) ?? DEMO)
+    loadCorpus(artifacts ?? directoryFromSearch(window.location.search) ?? DEMO)
       .then(setCorpus)
       .catch((error: unknown) => setProblem(messageOf(error)))
-  }, [])
+  }, [artifacts])
 
-  const go = useCallback((next: ViewRoute) => {
-    window.location.hash = hashFor(next)
-    setRoute(next)
-  }, [])
+  const go = useCallback(
+    (next: ViewRoute) => {
+      if (!compact) window.location.hash = hashFor(next)
+      setRoute(next)
+    },
+    [compact],
+  )
 
   const session: Session | undefined = useMemo(() => {
     if (route.mode === 'live') return live.session
@@ -94,10 +116,15 @@ export function App() {
       setSeq(Math.max(0, session.events.length - 1))
       return
     }
+    if (openAt !== undefined) {
+      setSeq(Math.min(openAt, Math.max(0, session.events.length - 1)))
+      setPlaying(false)
+      return
+    }
     const cause = session.verdicts.find((verdict) => verdict.cause !== undefined)
     setSeq(cause?.seq ?? 0)
     setPlaying(false)
-  }, [session?.mode, session?.runId, session?.events.length])
+  }, [openAt, session?.mode, session?.runId, session?.events.length])
 
   useEffect(() => {
     if (!playing) return
@@ -115,6 +142,7 @@ export function App() {
   )
 
   useEffect(() => {
+    if (compact) return
     const onKey = (nativeEvent: KeyboardEvent) => {
       if (nativeEvent.key === 'ArrowRight') move(1)
       else if (nativeEvent.key === 'ArrowLeft') move(-1)
@@ -126,7 +154,7 @@ export function App() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [lastSeq, move])
+  }, [compact, lastSeq, move])
 
   const rules = corpus?.summary.rules ?? []
   const lanes = useMemo(
@@ -171,7 +199,7 @@ export function App() {
   const focusNode = picked ?? state?.focus
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="ltl-demo flex h-full flex-col">
       <header className="flex shrink-0 items-stretch gap-4 border-b border-edge px-4 py-2">
         <div className="flex flex-col justify-center border-l-2 border-ink pl-3">
           <span className="silkscreen">ltl</span>
@@ -188,6 +216,7 @@ export function App() {
         )}
 
         <nav className="ml-auto flex items-center gap-1">
+          {compact ? null : (
           <button
             type="button"
             className="silkscreen mr-3 border border-edge px-3 py-1 hover:text-ink"
@@ -196,6 +225,9 @@ export function App() {
           >
             {rails ? 'hide panels' : 'show panels'}
           </button>
+          )}
+          {compact ? null : (
+          <>
           <button
             type="button"
             className={`silkscreen px-3 py-1 ${route.mode === 'replay' ? 'bg-ink text-panel' : 'hover:text-ink'}`}
@@ -220,6 +252,8 @@ export function App() {
               live · {candidate.label}
             </button>
           ))}
+          </>
+          )}
         </nav>
       </header>
 

@@ -1,0 +1,35 @@
+{
+  "name": "@rhysbalevicius/ltl-site",
+  "version": "0.1.0",
+  "description": "The ltl documentation site: guides, the consumer API reference, and the demo.",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync-artifacts.mjs",
+    "dev": "pnpm run sync && astro dev",
+    "serve": "pnpm run sync && astro dev",
+    "build": "pnpm run sync && astro build",
+    "preview": "astro preview",
+    "test": "node scripts/sync-artifacts.mjs --check",
+    "typecheck": "astro check --minimumSeverity error"
+  },
+  "dependencies": {
+    "@astrojs/react": "^6.0.2",
+    "@astrojs/starlight": "^0.41.7",
+    "@rhysbalevicius/ltl-demo": "workspace:*",
+    "astro": "^7.2.0",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "sharp": "^0.34.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.4",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "@astrojs/check": "^0.9.4"
+  }
+}

@@ -30,5 +30,13 @@
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
-  }
+  },
+  "exports": {
+    ".": {
+      "ltl-source": "./src/index.ts",
+      "default": "./src/index.ts"
+    },
+    "./styles.css": "./src/styles.css"
+  },
+  "types": "./src/index.ts"
 }

@@ -6,6 +6,8 @@ coverage/
 .DS_Store
 *.log
 examples/.docs-check/
+.astro/
+apps/site/public/demo/
 
 # Working notes and the issue backlog: excluded here rather than only in a local exclude file,
 # so a fresh clone behaves the same way this checkout does.

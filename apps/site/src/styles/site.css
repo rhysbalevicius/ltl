@@ -1,0 +1,36 @@
+/*
+ * The site's own chrome, borrowing the instrument panel's palette.
+ *
+ * Starlight's variables are set rather than overridden with selectors, so its own components keep working and the demo —
+ * which brings its own tokens and no base reset — sits inside them without either one reaching into the other.
+ */
+:root {
+  --sl-font: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Menlo, Consolas, monospace;
+  --sl-font-system-mono: var(--sl-font);
+}
+
+:root[data-theme='dark'] {
+  --sl-color-accent-low: #17303f;
+  --sl-color-accent: #3fb98f;
+  --sl-color-accent-high: #9fe3c9;
+  --sl-color-white: #eef3f8;
+  --sl-color-gray-1: #c7d2de;
+  --sl-color-gray-2: #a4b1c0;
+  --sl-color-gray-3: #6b7a8c;
+  --sl-color-gray-4: #3b4654;
+  --sl-color-gray-5: #232c38;
+  --sl-color-gray-6: #161d26;
+  --sl-color-black: #0e1319;
+}
+
+:root[data-theme='light'] {
+  --sl-color-accent-low: #d7f0e5;
+  --sl-color-accent: #1c7f5c;
+  --sl-color-accent-high: #10402f;
+}
+
+/* A page that is mostly a canvas gets the whole width and no reading column. */
+.ltl-full main {
+  padding: 0;
+  max-width: none;
+}

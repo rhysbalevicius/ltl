@@ -17,7 +17,7 @@ const BUILTINS = new Set(builtinModules)
 const MASTRA = { label: 'Mastra', test: (p) => p === 'mastra' || p.startsWith('@mastra/') }
 const SOLVER = { label: 'z3', test: (p) => p === 'z3-solver' || p === 'z3' }
 const VIEWER = {
-  label: 'demo-only UI',
+  label: 'presentation-only UI',
   test: (p) =>
     p === 'react' ||
     p === 'react-dom' ||
@@ -59,6 +59,11 @@ const POLICY = {
     externalImports: null,
     dynamicImports: null,
   },
+  'apps/site': {
+    runtime: null,
+    externalImports: null,
+    dynamicImports: null,
+  },
   // The demo is the one other place Mastra belongs: it exists to show the adapter working against the real engine.
   examples: {
     runtime: [CORE, MASTRA_PKG, CLI],
@@ -77,7 +82,7 @@ const POLICY = {
 const CONFINED = [
   { family: MASTRA, owners: ['packages/mastra', 'examples'] },
   { family: SOLVER, owners: ['packages/analyze'] },
-  { family: VIEWER, owners: ['apps/demo'] },
+  { family: VIEWER, owners: ['apps/demo', 'apps/site'] },
 ]
 
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs']

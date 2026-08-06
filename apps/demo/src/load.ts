@@ -3,6 +3,21 @@ import type { LoadedTrace, Summary, TraceEvent } from './artifact.js'
 import { parseScenarios } from './scenario.js'
 import type { Scenarios } from './scenario.js'
 
+/**
+ * Resolves an artifact directory against the base the bundle was built for.
+ *
+ * A bare relative path reads differently on `/demo` and `/demo/`, which is the difference between the standalone harness and
+ * a page on a site mounted under a path. Anchoring on the build's own base leaves nothing to the trailing slash.
+ */
+export function artifactBase(directory: string): string {
+  if (/^(?:[a-z]+:)?\/\//i.test(directory) || directory.startsWith('/')) {
+    return directory.endsWith('/') ? directory : `${directory}/`
+  }
+  const base = import.meta.env.BASE_URL
+  const root = base.endsWith('/') ? base : `${base}/`
+  return `${root}${directory.replace(/^\.?\//, '')}/`.replace(/\/+$/, '/')
+}
+
 /** Everything the demo replays: the checker's own artifacts, plus the definitions the runs moved through. */
 export type Corpus = {
   label: string
@@ -50,7 +65,7 @@ async function json(url: string, what: string): Promise<unknown> {
  * document is the demo's own, and carries what a verdict artifact has no business carrying: the shape of the thing that ran.
  */
 export async function loadCorpus(directory: string): Promise<Corpus> {
-  const base = directory.endsWith('/') ? directory : `${directory}/`
+  const base = artifactBase(directory)
 
   const [summaryDocument, scenariosDocument] = await Promise.all([
     json(`${base}summary.json`, 'summary.json'),
